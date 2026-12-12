@@ -10,13 +10,13 @@
   <!-- Substitua Identity.Name e Publisher pelos valores fornecidos pelo Microsoft Partner Center -->
   <Identity
     Name="gusavior.DLDDisk"
-    Publisher="CN=gusavior"
+    Publisher="CN=F6EE40E9-DCF0-4337-B011-CDA2B86304C5"
     Version="1.0.0.0"
     ProcessorArchitecture="x64" />
 
   <Properties>
     <DisplayName>DLD Disk</DisplayName>
-    <PublisherDisplayName>Gustavo (gusavior)</PublisherDisplayName>
+    <PublisherDisplayName>gusavior</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
 
