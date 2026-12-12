@@ -103,8 +103,7 @@ public sealed class OptimizerCoordinatorTests : IDisposable
     public void SearchIndexing_ComVtableReadOnlyQuery_DoesNotCrash()
     {
         // Non-destructive read-only query validating ISearchManager -> ISearchCatalogManager -> ISearchCrawlScopeManager COM vtables
-        bool? included = SearchIndexingOptimization.TryIsVolumeIncludedInSearchScope("C:");
-        // On systems with Windows Search running this returns true/false; if service is disabled it returns null gracefully.
-        Assert.True(included is null or true or false);
+        var ex = Record.Exception(() => SearchIndexingOptimization.TryIsVolumeIncludedInSearchScope("C:"));
+        Assert.Null(ex);
     }
 }
