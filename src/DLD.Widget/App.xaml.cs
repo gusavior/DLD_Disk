@@ -31,8 +31,7 @@ public partial class App : System.Windows.Application
     private Forms.NotifyIcon? _trayIcon;
     private Forms.ToolStripMenuItem? _clickThroughMenuItem;
     private WidgetWindow? _widgetWindow;
-
-    public Action<string?>? OpenMainWindowCallback { get; set; }
+    private MainWindow? _mainWindow;
 
     public SettingsService SettingsService => _settingsService;
     public HelperLauncher HelperLauncher => _helperLauncher;
@@ -173,10 +172,29 @@ public partial class App : System.Windows.Application
                 });
             },
             onRefreshSmartRequested: () => _ = TriggerSmartScanAsync(),
-            onOpenMainRequested: diskId => OpenMainWindowCallback?.Invoke(diskId),
+            onOpenMainRequested: OpenMainWindow,
             onHideRequested: () => _widgetWindow?.Hide());
 
         _widgetWindow.Show();
+    }
+
+    public void OpenMainWindow(string? diskId = null)
+    {
+        if (_mainWindow is not null)
+        {
+            _mainWindow.SelectDisk(diskId);
+            if (_mainWindow.WindowState == WindowState.Minimized)
+            {
+                _mainWindow.WindowState = WindowState.Normal;
+            }
+            _mainWindow.Activate();
+            return;
+        }
+
+        _mainWindow = new MainWindow(this, diskId);
+        _mainWindow.Closed += (_, _) => _mainWindow = null;
+        _mainWindow.Show();
+        _mainWindow.Activate();
     }
 
     private void InitializeTrayIcon()
@@ -198,7 +216,7 @@ public partial class App : System.Windows.Application
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Mostrar / Ocultar Widget", null, (_, _) => ToggleWidgetVisibility());
         menu.Items.Add("Atualizar Saúde SMART Agora", null, (_, _) => _ = TriggerSmartScanAsync());
-        menu.Items.Add("Detalhes e Otimizador...", null, (_, _) => OpenMainWindowCallback?.Invoke(null));
+        menu.Items.Add("Detalhes e Otimizador...", null, (_, _) => OpenMainWindow(null));
         menu.Items.Add(new Forms.ToolStripSeparator());
 
         _clickThroughMenuItem = new Forms.ToolStripMenuItem("Modo Clique-Através")
