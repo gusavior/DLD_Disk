@@ -51,12 +51,20 @@ public sealed class WidgetViewModel : ObservableObject
         bool anyRealSmart = sourceDisks.Any(d => d.Smart.Source is HealthSource.NvmeDirect or HealthSource.SataDirect);
         NeedsSmartActivation = snapshot is null || (!anyRealSmart && sourceDisks.Any(d => d.BusType != DiskBusType.Usb));
 
-        var existingById = Disks.ToDictionary(d => d.DiskId, StringComparer.OrdinalIgnoreCase);
+        var existingById = new Dictionary<string, DiskCardViewModel>(StringComparer.OrdinalIgnoreCase);
+        foreach (var d in Disks)
+        {
+            existingById.TryAdd(d.DiskId, d);
+        }
+
         var incomingIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var disk in sourceDisks.OrderBy(d => d.PhysicalIndex))
         {
-            incomingIds.Add(disk.DiskId);
+            if (!incomingIds.Add(disk.DiskId))
+            {
+                continue;
+            }
             if (existingById.TryGetValue(disk.DiskId, out var existing))
             {
                 existing.ApplySnapshot(disk, snapshot?.CapturedAtUtc);

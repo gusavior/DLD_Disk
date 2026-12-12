@@ -104,6 +104,15 @@ public sealed class PhysicalDiskScanner
             });
         }
 
+        var uniqueIds = DeduplicateDiskIds(snapshots.Select(s => (s.DiskId, s.PhysicalIndex)).ToArray());
+        for (int i = 0; i < snapshots.Count; i++)
+        {
+            if (!string.Equals(snapshots[i].DiskId, uniqueIds[i], StringComparison.Ordinal))
+            {
+                snapshots[i] = snapshots[i] with { DiskId = uniqueIds[i] };
+            }
+        }
+
         return new HealthSnapshotFile(DateTimeOffset.UtcNow, snapshots);
     }
 
@@ -179,10 +188,33 @@ public sealed class PhysicalDiskScanner
         };
     }
 
-    private static string BuildStableDiskId(string? serial, string friendlyName, int index)
+    public static string BuildStableDiskId(string? serial, string friendlyName, int index)
     {
         string raw = !string.IsNullOrWhiteSpace(serial) ? serial.Trim() : $"{friendlyName.Trim()}_{index}";
         return Regex.Replace(raw, @"[^A-Za-z0-9_\-]", "_").ToUpperInvariant();
+    }
+
+    public static IReadOnlyList<string> DeduplicateDiskIds(IReadOnlyList<(string DiskId, int PhysicalIndex)> items)
+    {
+        var counts = items
+            .GroupBy(x => x.DiskId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var result = new List<string>(items.Count);
+
+        foreach (var (diskId, physicalIndex) in items)
+        {
+            string candidate = counts[diskId] > 1 ? $"{diskId}_DISK{physicalIndex}" : diskId;
+            int suffix = 1;
+            while (!seen.Add(candidate))
+            {
+                candidate = $"{diskId}_DISK{physicalIndex}_{suffix++}";
+            }
+            result.Add(candidate);
+        }
+
+        return result;
     }
 
     private static DiskBusType InferBusType(string? interfaceType, string friendlyName)

@@ -151,22 +151,37 @@ public static class NativeStorageInterop
             return null;
         }
 
-        if (bytesReturned < 48)
+        return ExtractNvmeLogPagePayload(buffer, bytesReturned);
+    }
+
+    public static byte[]? ExtractNvmeLogPagePayload(byte[] buffer, uint bytesReturned)
+    {
+        const int minHeaderSize = 48;
+        const int logSize = 512;
+
+        if (buffer.Length < minHeaderSize || bytesReturned < minHeaderSize)
         {
             return null;
         }
 
         uint returnedOffset = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(24, 4));
         uint returnedLength = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(28, 4));
-        int dataStart = 8 + (int)returnedOffset;
+        if (returnedLength < logSize)
+        {
+            return null;
+        }
 
-        if (returnedLength < logSize || dataStart + logSize > buffer.Length)
+        ulong dataStartLong = 8UL + returnedOffset;
+        ulong dataEndLong = dataStartLong + logSize;
+        ulong effectiveLimit = Math.Min((ulong)buffer.Length, bytesReturned);
+
+        if (dataStartLong < minHeaderSize || dataEndLong > effectiveLimit || dataStartLong > int.MaxValue)
         {
             return null;
         }
 
         var log = new byte[logSize];
-        Buffer.BlockCopy(buffer, dataStart, log, 0, logSize);
+        Buffer.BlockCopy(buffer, (int)dataStartLong, log, 0, logSize);
         return log;
     }
 
@@ -214,10 +229,13 @@ public static class NativeStorageInterop
         return smart;
     }
 
-    private static byte[]? TryReadSataViaAtaPassThrough(SafeFileHandle handle)
+    public static byte[] BuildAtaPassThroughSmartBuffer()
     {
-        // ATA_PASS_THROUGH_EX on x64 is 40 bytes (DataBufferOffset is UIntPtr = 8 bytes at offset 16)
-        const int headerSize = 40;
+        // Windows x64 _ATA_PASS_THROUGH_EX (ntddscsi.h):
+        //   0: Length (2), 2: AtaFlags (2), 4..7: Path/Target/Lun/ReservedAsUchar (4),
+        //   8: DataTransferLength (4), 12: TimeOutValue (4), 16: ReservedAsUlong (4),
+        //   20: x64 padding (4), 24: DataBufferOffset (8), 32: PreviousTaskFile (8), 40: CurrentTaskFile (8) => 48 bytes
+        const int headerSize = 48;
         const int dataSize = 512;
         var buf = new byte[headerSize + dataSize];
 
@@ -225,16 +243,24 @@ public static class NativeStorageInterop
         BinaryPrimitives.WriteUInt16LittleEndian(buf.AsSpan(2, 2), 0x02);       // ATA_FLAGS_DATA_IN
         BinaryPrimitives.WriteUInt32LittleEndian(buf.AsSpan(8, 4), dataSize);   // DataTransferLength
         BinaryPrimitives.WriteUInt32LittleEndian(buf.AsSpan(12, 4), 10u);       // TimeOutValue (sec)
-        BinaryPrimitives.WriteUInt64LittleEndian(buf.AsSpan(16, 8), headerSize);// DataBufferOffset
+        BinaryPrimitives.WriteUInt64LittleEndian(buf.AsSpan(24, 8), headerSize);// DataBufferOffset (offset 24 on x64)
 
-        // CurrentTaskFile starts at offset 32 (8 bytes)
-        buf[32] = 0xD0; // Features: READ_ATTRIBUTES
-        buf[33] = 0x01; // SectorCount
-        buf[34] = 0x01; // SectorNumber
-        buf[35] = 0x4F; // CylLow
-        buf[36] = 0xC2; // CylHigh
-        buf[37] = 0xA0; // DeviceHead
-        buf[38] = 0xB0; // Command: SMART_CMD
+        // CurrentTaskFile starts at offset 40 on x64 (8 bytes)
+        buf[40] = 0xD0; // Features: READ_ATTRIBUTES
+        buf[41] = 0x01; // SectorCount
+        buf[42] = 0x01; // SectorNumber
+        buf[43] = 0x4F; // CylLow
+        buf[44] = 0xC2; // CylHigh
+        buf[45] = 0xA0; // DeviceHead
+        buf[46] = 0xB0; // Command: SMART_CMD
+        return buf;
+    }
+
+    private static byte[]? TryReadSataViaAtaPassThrough(SafeFileHandle handle)
+    {
+        const int headerSize = 48;
+        const int dataSize = 512;
+        var buf = BuildAtaPassThroughSmartBuffer();
 
         if (!DeviceIoControl(handle, IoctlAtaPassThrough, buf, buf.Length, buf, buf.Length, out uint bytesReturned, IntPtr.Zero)
             || bytesReturned < headerSize + dataSize)

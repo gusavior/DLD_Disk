@@ -95,7 +95,14 @@ public partial class App : System.Windows.Application
     public void UpdateSettings(UserSettings updated)
     {
         _settings = updated;
-        _settingsService.Save(updated);
+        try
+        {
+            _settingsService.Save(updated);
+        }
+        catch
+        {
+            // Keep widget alive even if C: enters Read-Only mode
+        }
         ApplyTheme(updated.Theme);
         _widgetViewModel.CardOpacity = updated.Opacity;
         _widgetWindow?.ApplyWindowBehavior(updated);
@@ -140,6 +147,7 @@ public partial class App : System.Windows.Application
 
     public void ReloadHealthSnapshot(bool notifyAlerts)
     {
+        EnsureSnapshotWatcherAttached();
         var snapshot = JsonAtomicStore.TryRead<HealthSnapshotFile>(RuntimeEnvironmentInfo.GetHealthSnapshotPath());
         if (snapshot is not null)
         {
@@ -284,13 +292,29 @@ public partial class App : System.Windows.Application
         {
             var spaces = await Task.Run(LiveMetricsProvider.QueryDiskFreeSpaceByPhysicalIndex);
             _widgetViewModel.UpdateLiveFreeSpace(spaces);
+            EnsureSnapshotWatcherAttached();
         };
         _spaceTimer.Start();
 
+        EnsureSnapshotWatcherAttached();
+    }
+
+    private void EnsureSnapshotWatcherAttached()
+    {
+        if (_snapshotWatcher is not null)
+        {
+            return;
+        }
+
+        // Do not pre-create %ProgramData%\DLD_Disk unelevated; let elevated DLD.Helper create and own it.
+        string dir = RuntimeEnvironmentInfo.GetProgramDataDir();
+        if (!Directory.Exists(dir))
+        {
+            return;
+        }
+
         try
         {
-            string dir = RuntimeEnvironmentInfo.GetProgramDataDir();
-            Directory.CreateDirectory(dir);
             _snapshotWatcher = new FileSystemWatcher(dir, "health_snapshot.json")
             {
                 NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.CreationTime,
@@ -302,7 +326,7 @@ public partial class App : System.Windows.Application
         }
         catch
         {
-            // Fallback polling handles environments where ProgramData cannot be created without elevation yet
+            // Retry on next timer tick if unavailable
         }
     }
 

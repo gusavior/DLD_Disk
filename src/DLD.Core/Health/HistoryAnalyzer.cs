@@ -9,6 +9,29 @@ public static class HistoryAnalyzer
     private const double BytesPerTb = 1_000_000_000_000.0;
     private const int MinimumDaysRequired = 7;
 
+    public static bool TryParseValidRatedTbw(string? input, out double tbw)
+    {
+        tbw = 0;
+        if (string.IsNullOrWhiteSpace(input))
+        {
+            return false;
+        }
+
+        string normalized = input.Trim().Replace(',', '.');
+        if (!double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed))
+        {
+            return false;
+        }
+
+        if (!double.IsFinite(parsed) || parsed <= 0 || parsed > 1_000_000)
+        {
+            return false;
+        }
+
+        tbw = parsed;
+        return true;
+    }
+
     public static LifespanEstimate Analyze(
         IReadOnlyList<HealthHistoryEntry> entriesForDisk,
         double? userRatedTbw = null)

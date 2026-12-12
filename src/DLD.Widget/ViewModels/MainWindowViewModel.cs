@@ -117,8 +117,16 @@ public sealed class MainWindowViewModel : ObservableObject
     public bool IsBusy
     {
         get => _isBusy;
-        private set => SetProperty(ref _isBusy, value);
+        private set
+        {
+            if (SetProperty(ref _isBusy, value))
+            {
+                OnPropertyChanged(nameof(IsNotBusy));
+            }
+        }
     }
+
+    public bool IsNotBusy => !IsBusy;
 
     public string OptimizerFeedback
     {
@@ -363,7 +371,7 @@ public sealed class MainWindowViewModel : ObservableObject
         {
             overrides.Remove(SelectedDisk.DiskId);
         }
-        else if (double.TryParse(RatedTbwInput.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double tbw) && tbw > 0)
+        else if (HistoryAnalyzer.TryParseValidRatedTbw(RatedTbwInput, out double tbw))
         {
             overrides[SelectedDisk.DiskId] = tbw;
         }
@@ -374,6 +382,7 @@ public sealed class MainWindowViewModel : ObservableObject
 
     public async Task RefreshSmartNowAsync()
     {
+        if (IsBusy) return;
         IsBusy = true;
         try
         {
@@ -398,6 +407,7 @@ public sealed class MainWindowViewModel : ObservableObject
 
     public async Task InstallScheduleAsync()
     {
+        if (IsBusy) return;
         IsBusy = true;
         try
         {
@@ -417,6 +427,7 @@ public sealed class MainWindowViewModel : ObservableObject
 
     public async Task RemoveScheduleAsync()
     {
+        if (IsBusy) return;
         IsBusy = true;
         try
         {
@@ -431,19 +442,11 @@ public sealed class MainWindowViewModel : ObservableObject
 
     public async Task RefreshOptimizerStatusAsync()
     {
+        if (IsBusy) return;
         IsBusy = true;
         try
         {
-            await _app.HelperLauncher.RunStandardAsync("--check-optimizations");
-            var snapshot = JsonAtomicStore.TryRead<OptimizerStatusSnapshot>(RuntimeEnvironmentInfo.GetOptimizerStatusPath());
-            Optimizations.Clear();
-            if (snapshot is not null)
-            {
-                foreach (var item in snapshot.Items)
-                {
-                    Optimizations.Add(new OptimizationCardViewModel(item));
-                }
-            }
+            await LoadOptimizerStatusCoreAsync();
         }
         finally
         {
@@ -451,8 +454,23 @@ public sealed class MainWindowViewModel : ObservableObject
         }
     }
 
+    private async Task LoadOptimizerStatusCoreAsync()
+    {
+        await _app.HelperLauncher.RunStandardAsync("--check-optimizations");
+        var snapshot = JsonAtomicStore.TryRead<OptimizerStatusSnapshot>(RuntimeEnvironmentInfo.GetOptimizerStatusPath());
+        Optimizations.Clear();
+        if (snapshot is not null)
+        {
+            foreach (var item in snapshot.Items)
+            {
+                Optimizations.Add(new OptimizationCardViewModel(item));
+            }
+        }
+    }
+
     public async Task ApplyOptimizationAsync(OptimizationCardViewModel card)
     {
+        if (IsBusy) return;
         IsBusy = true;
         OptimizerFeedback = $"Aplicando '{card.Title}'...";
         try
@@ -467,7 +485,7 @@ public sealed class MainWindowViewModel : ObservableObject
                 HelperRunStatus.CancelledByUser => "Alteração cancelada pelo usuário.",
                 _ => $"Falha: {res.Message}"
             };
-            await RefreshOptimizerStatusAsync();
+            await LoadOptimizerStatusCoreAsync();
         }
         finally
         {
@@ -477,6 +495,7 @@ public sealed class MainWindowViewModel : ObservableObject
 
     public async Task RevertOptimizationAsync(OptimizationCardViewModel card)
     {
+        if (IsBusy) return;
         IsBusy = true;
         OptimizerFeedback = $"Restaurando padrão original de '{card.Title}'...";
         try
@@ -491,7 +510,7 @@ public sealed class MainWindowViewModel : ObservableObject
                 HelperRunStatus.CancelledByUser => "Reversão cancelada pelo usuário.",
                 _ => $"Falha ao reverter: {res.Message}"
             };
-            await RefreshOptimizerStatusAsync();
+            await LoadOptimizerStatusCoreAsync();
         }
         finally
         {

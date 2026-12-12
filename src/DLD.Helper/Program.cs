@@ -113,7 +113,7 @@ public static class Program
         JsonAtomicStore.WriteAtomic(
             RuntimeEnvironmentInfo.GetOptimizerStatusPath(),
             status,
-            grantUsersReadAccess: true);
+            grantUsersReadAccess: false);
     }
 
     private static OptimizerCoordinator CreateCoordinator(bool? isSystemSsdOverride = null)

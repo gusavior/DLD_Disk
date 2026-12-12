@@ -46,7 +46,7 @@ public static class TaskSchedulerManager
         ProcessRunner.Run("schtasks.exe", $"/Delete /TN \"{RuntimeEnvironmentInfo.ScheduledTaskName}\" /F");
     }
 
-    private static string BuildTaskXml(string userSid, string commandPath)
+    public static string BuildTaskXml(string userSid, string commandPath)
     {
         string escapedSid = SecurityElement.Escape(userSid) ?? userSid;
         string escapedCmd = SecurityElement.Escape(commandPath) ?? commandPath;
@@ -61,10 +61,6 @@ public static class TaskSchedulerManager
     <LogonTrigger>
       <Enabled>true</Enabled>
       <UserId>{escapedSid}</UserId>
-      <Repetition>
-        <Interval>PT1H</Interval>
-        <StopAtDurationEnd>false</StopAtDurationEnd>
-      </Repetition>
     </LogonTrigger>
     <TimeTrigger>
       <StartBoundary>2026-01-01T00:00:00</StartBoundary>

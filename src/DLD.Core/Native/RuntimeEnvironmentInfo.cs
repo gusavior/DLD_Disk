@@ -37,19 +37,33 @@ public static class RuntimeEnvironmentInfo
     public static string GetHealthSnapshotPath() => Path.Combine(GetProgramDataDir(), "health_snapshot.json");
     public static string GetHistoryLogPath() => Path.Combine(GetProgramDataDir(), "history.jsonl");
     public static string GetOptimizerBackupPath() => Path.Combine(GetProgramDataDir(), "optimizer_backup.json");
-    public static string GetOptimizerStatusPath() => Path.Combine(GetProgramDataDir(), "optimizer_status.json");
+    public static string GetOptimizerStatusPath() => Path.Combine(GetLocalAppDataDir(), "optimizer_status.json");
     public static string GetUserSettingsPath() => Path.Combine(GetLocalAppDataDir(), "settings.json");
 
-    public static string GetHelperExecutablePath()
+    public static string GetHelperExecutablePath() =>
+        ResolveHelperExecutablePath(IsPackagedMsix(), AppContext.BaseDirectory, GetAppExecutionAliasPath(), File.Exists);
+
+    public static string ResolveHelperExecutablePath(
+        bool isPackagedMsix,
+        string baseDir,
+        string aliasPath,
+        Func<string, bool> fileExists)
     {
-        string localHelper = Path.Combine(AppContext.BaseDirectory, "DLD.Helper.exe");
-        if (File.Exists(localHelper))
+        string localHelper = Path.Combine(baseDir, "DLD.Helper.exe");
+
+        // In MSIX packaged mode, prefer AppExecutionAlias so DLD.Helper retains package identity
+        // and schedules the update-proof alias rather than a versioned WindowsApps path.
+        if (isPackagedMsix && fileExists(aliasPath))
+        {
+            return aliasPath;
+        }
+
+        if (fileExists(localHelper))
         {
             return localHelper;
         }
 
-        string aliasPath = GetAppExecutionAliasPath();
-        if (File.Exists(aliasPath))
+        if (fileExists(aliasPath))
         {
             return aliasPath;
         }

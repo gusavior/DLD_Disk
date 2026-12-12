@@ -21,6 +21,22 @@ public static class WindowPositioner
     private const uint SwpNoMove = 0x0002;
     private const uint SwpNoActivate = 0x0010;
 
+    private const uint MonitorDefaultToNearest = 2;
+    private const int MdtEffectiveDpi = 0;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromPoint(NativePoint pt, uint dwFlags);
+
+    [DllImport("shcore.dll")]
+    private static extern int GetDpiForMonitor(IntPtr hmonitor, int dpiType, out uint dpiX, out uint dpiY);
+
     [DllImport("user32.dll", SetLastError = true)]
     private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
 
@@ -47,14 +63,18 @@ public static class WindowPositioner
 
     public static void ApplyPosition(Window window, UserSettings settings)
     {
-        var screen = FormsScreen.AllScreens.FirstOrDefault(s =>
+        var screens = FormsScreen.AllScreens;
+        if (screens.Length == 0)
+        {
+            return;
+        }
+
+        var screen = screens.FirstOrDefault(s =>
             string.Equals(s.DeviceName, settings.MonitorDeviceName, StringComparison.OrdinalIgnoreCase))
             ?? FormsScreen.PrimaryScreen
-            ?? FormsScreen.AllScreens[0];
+            ?? screens[0];
 
-        var dpi = VisualTreeHelper.GetDpi(window);
-        double scaleX = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1.0;
-        double scaleY = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1.0;
+        (double scaleX, double scaleY) = GetMonitorDpiScale(screen, window);
 
         double workLeft = screen.WorkingArea.Left / scaleX;
         double workTop = screen.WorkingArea.Top / scaleY;
@@ -142,6 +162,30 @@ public static class WindowPositioner
         {
             SetWindowPos(hwnd, HwndBottom, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
         }
+    }
+
+    private static (double ScaleX, double ScaleY) GetMonitorDpiScale(FormsScreen screen, Window fallbackWindow)
+    {
+        try
+        {
+            var center = new NativePoint
+            {
+                X = screen.WorkingArea.Left + (screen.WorkingArea.Width / 2),
+                Y = screen.WorkingArea.Top + (screen.WorkingArea.Height / 2)
+            };
+            IntPtr hMonitor = MonitorFromPoint(center, MonitorDefaultToNearest);
+            if (hMonitor != IntPtr.Zero && GetDpiForMonitor(hMonitor, MdtEffectiveDpi, out uint dpiX, out uint dpiY) == 0 && dpiX > 0 && dpiY > 0)
+            {
+                return (dpiX / 96.0, dpiY / 96.0);
+            }
+        }
+        catch
+        {
+            // Fallback to WPF window DPI
+        }
+
+        var dpi = VisualTreeHelper.GetDpi(fallbackWindow);
+        return (dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1.0, dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1.0);
     }
 }
 

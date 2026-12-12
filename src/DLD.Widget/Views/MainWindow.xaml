@@ -48,6 +48,7 @@
             </StackPanel>
             <Button DockPanel.Dock="Right"
                     Content="↻ Atualizar SMART Agora"
+                    IsEnabled="{Binding IsNotBusy}"
                     Style="{StaticResource PrimaryButtonStyle}"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Center"
@@ -159,7 +160,7 @@
 
                     <Border Background="{DynamicResource CardSurfaceBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
                         <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="↻ Recarregar Status" Style="{StaticResource SecondaryButtonStyle}" Click="RefreshOptimizations_Click" VerticalAlignment="Center" />
+                            <Button DockPanel.Dock="Right" Content="↻ Recarregar Status" IsEnabled="{Binding IsNotBusy}" Style="{StaticResource SecondaryButtonStyle}" Click="RefreshOptimizations_Click" VerticalAlignment="Center" />
                             <StackPanel Margin="0,0,12,0">
                                 <TextBlock Text="Ajustes 100% opcionais com backup e reversão em 1 clique" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="Nenhuma configuração do Windows é alterada sem sua autorização. Antes de aplicar, o DLD Disk salva o estado original em ProgramData para restaurar quando quiser." TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
@@ -280,8 +281,8 @@
                                 <TextBlock Text="Monitoramento Automático de Saúde SMART (a cada 1 hora)" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,4" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="{Binding ScheduleStatusText}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,10" />
                                 <StackPanel Orientation="Horizontal">
-                                    <Button Content="Ativar Monitoramento a cada 1h" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0" Click="InstallSchedule_Click" />
-                                    <Button Content="Remover Tarefa Agendada" Style="{StaticResource SecondaryButtonStyle}" Click="RemoveSchedule_Click" />
+                                    <Button Content="Ativar Monitoramento a cada 1h" IsEnabled="{Binding IsNotBusy}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0" Click="InstallSchedule_Click" />
+                                    <Button Content="Remover Tarefa Agendada" IsEnabled="{Binding IsNotBusy}" Style="{StaticResource SecondaryButtonStyle}" Click="RemoveSchedule_Click" />
                                 </StackPanel>
                             </StackPanel>
                         </Border>
