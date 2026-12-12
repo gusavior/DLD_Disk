@@ -1,0 +1,32 @@
+name: Build e Testes (.NET 8)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restaurar dependências
+        run: dotnet restore DLD_Disk.sln
+
+      - name: Executar testes unitários
+        run: dotnet test tests/DLD.Core.Tests/DLD.Core.Tests.csproj -c Release --filter "FullyQualifiedName!~LiveMetricsSmokeTests" --no-restore
+
+      - name: Compilar Release (GitHub)
+        run: dotnet build DLD_Disk.sln -c Release --no-restore
+
+      - name: Compilar Release (Microsoft Store - STORE_BUILD)
+        run: dotnet build src/DLD.Widget/DLD.Widget.csproj -c Release -p:StoreBuild=true --no-restore
