@@ -125,8 +125,8 @@ public static class Program
             throw new ArgumentException($"Volume inválido: {rawVolume}");
         }
 
-        // Online read-only NTFS scan (no reboot, no destructive writes)
-        var (exitCode, output) = ProcessRunner.Run("chkdsk.exe", $"{norm} /scan", timeoutMs: 120_000);
+        // Online read-only NTFS scan (no reboot, no destructive writes); allow up to 10 minutes on large volumes
+        var (exitCode, output) = ProcessRunner.Run("chkdsk.exe", $"{norm} /scan", timeoutMs: 600_000);
         string excerpt = output.Length > 1500 ? output[^1500..] : output;
 
         var result = new VolumeScanResult(

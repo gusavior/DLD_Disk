@@ -523,7 +523,8 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable
         VolumeScanFeedback = loc.Format("VolumeIntegrityRunning", volume);
         try
         {
-            var res = await _app.HelperLauncher.RunElevatedAsync($"--scan-volume {volume}");
+            // Online chkdsk /scan on large OS SSDs can take several minutes; allow up to 10 minutes
+            var res = await _app.HelperLauncher.RunElevatedAsync($"--scan-volume {volume}", timeoutMs: 600_000);
             if (res.Status == HelperRunStatus.CancelledByUser)
             {
                 VolumeScanFeedback = loc["OptCancelled"];

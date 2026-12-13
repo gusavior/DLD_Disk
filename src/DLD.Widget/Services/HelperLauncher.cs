@@ -18,13 +18,13 @@ public sealed class HelperLauncher
 {
     private const int ErrorCancelled = 1223;
 
-    public Task<HelperRunResult> RunElevatedAsync(string arguments) =>
-        RunInternalAsync(arguments, elevate: true);
+    public Task<HelperRunResult> RunElevatedAsync(string arguments, int timeoutMs = 30_000) =>
+        RunInternalAsync(arguments, elevate: true, timeoutMs);
 
-    public Task<HelperRunResult> RunStandardAsync(string arguments) =>
-        RunInternalAsync(arguments, elevate: false);
+    public Task<HelperRunResult> RunStandardAsync(string arguments, int timeoutMs = 30_000) =>
+        RunInternalAsync(arguments, elevate: false, timeoutMs);
 
-    private static Task<HelperRunResult> RunInternalAsync(string arguments, bool elevate)
+    private static Task<HelperRunResult> RunInternalAsync(string arguments, bool elevate, int timeoutMs)
     {
         return Task.Run(() =>
         {
@@ -58,7 +58,7 @@ public sealed class HelperLauncher
                     return new HelperRunResult(HelperRunStatus.Failed, -1, "Não foi possível iniciar o DLD.Helper.");
                 }
 
-                proc.WaitForExit(30_000);
+                proc.WaitForExit(timeoutMs);
                 if (!proc.HasExited)
                 {
                     return new HelperRunResult(HelperRunStatus.Failed, -2, "Tempo esgotado aguardando o DLD.Helper.");
