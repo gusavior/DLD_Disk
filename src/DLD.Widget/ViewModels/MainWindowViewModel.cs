@@ -9,7 +9,26 @@ using DLD.Widget.Services;
 
 namespace DLD.Widget.ViewModels;
 
-public sealed record NamedOption<T>(T Value, string Label);
+public sealed class NamedOption<T> : ObservableObject
+{
+    private string _label;
+
+    public T Value { get; }
+
+    public string Label
+    {
+        get => _label;
+        set => SetProperty(ref _label, value);
+    }
+
+    public NamedOption(T value, string label)
+    {
+        Value = value;
+        _label = label;
+    }
+
+    public override string ToString() => Label;
+}
 
 public sealed class MutedDiskOption : ObservableObject
 {
@@ -694,27 +713,53 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable
     {
         var loc = LocalizationProxy.Instance;
 
-        LanguageOptions.Clear();
-        LanguageOptions.Add(new(AppLanguage.Auto, loc["LangAuto"]));
-        LanguageOptions.Add(new(AppLanguage.PtBr, loc["LangPtBr"]));
-        LanguageOptions.Add(new(AppLanguage.EnUs, loc["LangEnUs"]));
-        LanguageOptions.Add(new(AppLanguage.EsEs, loc["LangEsEs"]));
+        UpsertOptions(LanguageOptions,
+        [
+            (AppLanguage.Auto, loc["LangAuto"]),
+            (AppLanguage.PtBr, loc["LangPtBr"]),
+            (AppLanguage.EnUs, loc["LangEnUs"]),
+            (AppLanguage.EsEs, loc["LangEsEs"])
+        ]);
 
-        PositionPresets.Clear();
-        PositionPresets.Add(new(WidgetPositionPreset.TopRight, loc["PosTopRight"]));
-        PositionPresets.Add(new(WidgetPositionPreset.TopLeft, loc["PosTopLeft"]));
-        PositionPresets.Add(new(WidgetPositionPreset.BottomRight, loc["PosBottomRight"]));
-        PositionPresets.Add(new(WidgetPositionPreset.BottomLeft, loc["PosBottomLeft"]));
-        PositionPresets.Add(new(WidgetPositionPreset.Custom, loc["PosCustom"]));
+        UpsertOptions(PositionPresets,
+        [
+            (WidgetPositionPreset.TopRight, loc["PosTopRight"]),
+            (WidgetPositionPreset.TopLeft, loc["PosTopLeft"]),
+            (WidgetPositionPreset.BottomRight, loc["PosBottomRight"]),
+            (WidgetPositionPreset.BottomLeft, loc["PosBottomLeft"]),
+            (WidgetPositionPreset.Custom, loc["PosCustom"])
+        ]);
 
-        ThemeOptions.Clear();
-        ThemeOptions.Add(new(AppThemeMode.Dark, loc["ThemeDark"]));
-        ThemeOptions.Add(new(AppThemeMode.Light, loc["ThemeLight"]));
-        ThemeOptions.Add(new(AppThemeMode.FollowWindows, loc["ThemeWindows"]));
+        UpsertOptions(ThemeOptions,
+        [
+            (AppThemeMode.Dark, loc["ThemeDark"]),
+            (AppThemeMode.Light, loc["ThemeLight"]),
+            (AppThemeMode.FollowWindows, loc["ThemeWindows"])
+        ]);
 
-        LayerOptions.Clear();
-        LayerOptions.Add(new(WidgetLayerMode.DesktopBottom, loc["LayerDesktopBottom"]));
-        LayerOptions.Add(new(WidgetLayerMode.AlwaysOnTop, loc["LayerAlwaysOnTop"]));
+        UpsertOptions(LayerOptions,
+        [
+            (WidgetLayerMode.DesktopBottom, loc["LayerDesktopBottom"]),
+            (WidgetLayerMode.AlwaysOnTop, loc["LayerAlwaysOnTop"])
+        ]);
+    }
+
+    private static void UpsertOptions<T>(ObservableCollection<NamedOption<T>> target, (T Value, string Label)[] items)
+    {
+        if (target.Count == items.Length)
+        {
+            for (int i = 0; i < items.Length; i++)
+            {
+                target[i].Label = items[i].Label;
+            }
+            return;
+        }
+
+        target.Clear();
+        foreach (var (value, label) in items)
+        {
+            target.Add(new NamedOption<T>(value, label));
+        }
     }
 
     private void UpdateScheduleStatusText()

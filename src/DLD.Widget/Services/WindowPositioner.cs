@@ -189,4 +189,7 @@ public static class WindowPositioner
     }
 }
 
-public sealed record MonitorOption(string DeviceName, string Label);
+public sealed record MonitorOption(string DeviceName, string Label)
+{
+    public override string ToString() => Label;
+}

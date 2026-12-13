@@ -23,6 +23,25 @@
             <Setter Property="Padding" Value="12,6" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="5" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.9" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardBgBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.55" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style x:Key="SecondaryButtonStyle" TargetType="Button">
@@ -32,7 +51,34 @@
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="12,6" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBgBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
+
+        <DataTemplate x:Key="LabelOptionTemplate">
+            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
 
         <Style x:Key="DetailAlertCardStyle" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource AlertBgWarningBrush}" />
@@ -309,7 +355,7 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="{Binding [SettingsLanguageLabel], Source={x:Static svc:LocalizationProxy.Instance}}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                    <ComboBox Grid.Column="1" ItemsSource="{Binding LanguageOptions}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding SelectedLanguage}" />
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding LanguageOptions}" SelectedValuePath="Value" ItemTemplate="{StaticResource LabelOptionTemplate}" SelectedValue="{Binding SelectedLanguage}" />
                                 </Grid>
 
                                 <Grid Margin="0,0,0,8">
@@ -318,7 +364,7 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="{Binding [SettingsPositionLabel], Source={x:Static svc:LocalizationProxy.Instance}}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                    <ComboBox Grid.Column="1" ItemsSource="{Binding PositionPresets}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding SelectedPositionPreset}" />
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding PositionPresets}" SelectedValuePath="Value" ItemTemplate="{StaticResource LabelOptionTemplate}" SelectedValue="{Binding SelectedPositionPreset}" />
                                 </Grid>
 
                                 <Grid Margin="0,0,0,8">
@@ -327,7 +373,7 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="{Binding [SettingsMonitorLabel], Source={x:Static svc:LocalizationProxy.Instance}}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                    <ComboBox Grid.Column="1" ItemsSource="{Binding Monitors}" SelectedValuePath="DeviceName" DisplayMemberPath="Label" SelectedValue="{Binding SelectedMonitorDeviceName}" />
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding Monitors}" SelectedValuePath="DeviceName" ItemTemplate="{StaticResource LabelOptionTemplate}" SelectedValue="{Binding SelectedMonitorDeviceName}" />
                                 </Grid>
 
                                 <Grid Margin="0,0,0,8">
@@ -336,7 +382,7 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="{Binding [SettingsThemeLabel], Source={x:Static svc:LocalizationProxy.Instance}}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                    <ComboBox Grid.Column="1" ItemsSource="{Binding ThemeOptions}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding SelectedTheme}" />
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding ThemeOptions}" SelectedValuePath="Value" ItemTemplate="{StaticResource LabelOptionTemplate}" SelectedValue="{Binding SelectedTheme}" />
                                 </Grid>
 
                                 <Grid Margin="0,0,0,8">
@@ -345,7 +391,7 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="{Binding [SettingsLayerLabel], Source={x:Static svc:LocalizationProxy.Instance}}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                    <ComboBox Grid.Column="1" ItemsSource="{Binding LayerOptions}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding SelectedLayerMode}" />
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding LayerOptions}" SelectedValuePath="Value" ItemTemplate="{StaticResource LabelOptionTemplate}" SelectedValue="{Binding SelectedLayerMode}" />
                                 </Grid>
 
                                 <Grid Margin="0,0,0,8">
