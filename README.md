@@ -33,21 +33,17 @@ O **DLD Disk** (*Don't Let Die Disk*) resolve esse problema de forma leve, trans
 
 ## Visual do Widget
 
-```text
-┌─────────────────────────────────────────┐
-│ DLD Disk   SMART: 18:00         ↻  ⚙  ─ │
-├─────────────────────────────────────────┤
-│ ● Netac NVMe SSD 500GB            41°C  │
-│   Uso 8%    Livre 44%    Saúde 96%      │
-├─────────────────────────────────────────┤
-│ ▲ ADATA SX6000LNP                 45°C  │
-│   Uso 0%    Livre 12%    Saúde 0%       │
-│   ⚠ Disco em modo somente leitura       │
-├─────────────────────────────────────────┤
-│ ● WDC WD10EARS-00Y5B1             34°C  │
-│   Uso 2%    Livre 61%    Saúde 92%      │
-└─────────────────────────────────────────┘
-```
+<p align="center">
+  <img src="assets/screenshots/DLD_Disk_Widget.png" alt="Widget flutuante do DLD Disk" width="320" />
+</p>
+
+### Janela de Detalhes, Otimizador e Configurações
+
+| Saúde dos Discos | Otimizador (Longevidade) |
+| :---: | :---: |
+| ![Saúde dos Discos](assets/screenshots/DLD_Disk_Aba1.png) | ![Otimizador](assets/screenshots/DLD_Disk_Aba2.png) |
+| **Configurações** | **Sobre & Apoio** |
+| ![Configurações](assets/screenshots/DLD_Disk_Aba3.png) | ![Sobre](assets/screenshots/DLD_Disk_Aba4.png) |
 
 ---
 

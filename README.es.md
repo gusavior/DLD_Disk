@@ -29,6 +29,20 @@ Los SSD NVMe y SATA modernos pueden agotar silenciosamente sus **bloques de rese
 
 ---
 
+## Capturas de Pantalla
+
+<p align="center">
+  <img src="assets/screenshots/DLD_Disk_Widget.png" alt="Widget flotante de DLD Disk" width="320" />
+</p>
+
+| Salud de Discos | Optimizador (Longevidad) |
+| :---: | :---: |
+| ![Salud de Discos](assets/screenshots/DLD_Disk_Aba1.png) | ![Optimizador](assets/screenshots/DLD_Disk_Aba2.png) |
+| **Configuración** | **Acerca de** |
+| ![Configuración](assets/screenshots/DLD_Disk_Aba3.png) | ![Acerca de](assets/screenshots/DLD_Disk_Aba4.png) |
+
+---
+
 ## Características Principales
 
 - **Widget compacto, elegante y reposicionable:** inicia en la esquina superior derecha, permite arrastrar libremente, elegir esquinas/monitor, bloquear posición, temas Oscuro/Claro/Windows, opacidad ajustable (40%–100%), fijación en el escritorio y **modo clic a través** (*click-through*) para juegos o trabajo.

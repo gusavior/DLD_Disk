@@ -29,6 +29,20 @@ Modern NVMe and SATA SSDs can silently exhaust their **spare blocks (*Available 
 
 ---
 
+## Screenshots
+
+<p align="center">
+  <img src="assets/screenshots/DLD_Disk_Widget.png" alt="DLD Disk Floating Widget" width="320" />
+</p>
+
+| Disk Health | Optimizer (Longevity) |
+| :---: | :---: |
+| ![Disk Health](assets/screenshots/DLD_Disk_Aba1.png) | ![Optimizer](assets/screenshots/DLD_Disk_Aba2.png) |
+| **Settings** | **About** |
+| ![Settings](assets/screenshots/DLD_Disk_Aba3.png) | ![About](assets/screenshots/DLD_Disk_Aba4.png) |
+
+---
+
 ## Key Features
 
 - **Compact, elegant & repositionable widget:** docks to the top-right corner by default, supports free dragging, corner/monitor presets, position locking, Dark/Light/Windows themes, adjustable opacity (40%–100%), desktop-bottom pinning, and **click-through mode** for gaming or focused work.
