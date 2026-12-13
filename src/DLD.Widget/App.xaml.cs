@@ -344,8 +344,7 @@ public partial class App : System.Windows.Application
         }
         else
         {
-            _widgetWindow.Show();
-            _widgetWindow.ApplyWindowBehavior(_settings);
+            _widgetWindow.RevealOnDesktop();
         }
     }
 

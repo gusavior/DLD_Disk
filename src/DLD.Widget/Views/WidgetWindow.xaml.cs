@@ -13,6 +13,7 @@ public partial class WidgetWindow : Window
     private readonly Action _onRefreshSmartRequested;
     private readonly Action<string?> _onOpenMainRequested;
     private readonly Action _onHideRequested;
+    private IDisposable? _desktopHook;
 
     public WidgetWindow(
         WidgetViewModel viewModel,
@@ -30,26 +31,61 @@ public partial class WidgetWindow : Window
         _onOpenMainRequested = onOpenMainRequested;
         _onHideRequested = onHideRequested;
 
-        SourceInitialized += (_, _) => ApplyWindowBehavior(_settings);
+        SourceInitialized += (_, _) => ApplyWindowBehavior(_settings, bringVisibleNow: true);
         Loaded += (_, _) =>
         {
-            WindowPositioner.ApplyPosition(this, _settings);
-            WindowPositioner.ApplyLayerAndClickThrough(this, _settings.LayerMode, _settings.ClickThrough);
-        };
-        Activated += (_, _) =>
-        {
-            if (_settings.LayerMode == WidgetLayerMode.DesktopBottom)
+            ApplyWindowBehavior(_settings, bringVisibleNow: true);
+            _desktopHook ??= WindowPositioner.WatchDesktopShowEvents(() =>
             {
-                WindowPositioner.SendToBottom(this);
+                if (!IsVisible || _settings.LayerMode != WidgetLayerMode.DesktopBottom)
+                {
+                    return;
+                }
+
+                Dispatcher.BeginInvoke(() =>
+                {
+                    if (IsVisible && _settings.LayerMode == WidgetLayerMode.DesktopBottom)
+                    {
+                        WindowPositioner.BringAboveDesktop(this);
+                    }
+                });
+            });
+        };
+
+        StateChanged += (_, _) =>
+        {
+            if (WindowState == WindowState.Minimized && IsVisible)
+            {
+                WindowState = WindowState.Normal;
+                if (_settings.LayerMode == WidgetLayerMode.DesktopBottom)
+                {
+                    WindowPositioner.BringAboveDesktop(this);
+                }
             }
+        };
+
+        Closed += (_, _) =>
+        {
+            _desktopHook?.Dispose();
+            _desktopHook = null;
         };
     }
 
-    public void ApplyWindowBehavior(UserSettings settings)
+    public void ApplyWindowBehavior(UserSettings settings, bool bringVisibleNow = false)
     {
         _settings = settings;
         WindowPositioner.ApplyPosition(this, settings);
-        WindowPositioner.ApplyLayerAndClickThrough(this, settings.LayerMode, settings.ClickThrough);
+        WindowPositioner.ApplyLayerAndClickThrough(this, settings.LayerMode, settings.ClickThrough, bringVisibleNow);
+    }
+
+    public void RevealOnDesktop()
+    {
+        if (!IsVisible)
+        {
+            Show();
+        }
+        WindowState = WindowState.Normal;
+        ApplyWindowBehavior(_settings, bringVisibleNow: true);
     }
 
     private void HeaderBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)

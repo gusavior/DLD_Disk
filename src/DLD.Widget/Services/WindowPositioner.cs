@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -13,13 +14,19 @@ public static class WindowPositioner
     private const int GwlExStyle = -20;
     private const int WsExToolWindow = 0x00000080;
     private const int WsExTransparent = 0x00000020;
+    private const int WsExNoActivate = 0x08000000;
 
     private static readonly IntPtr HwndBottom = new(1);
+    private static readonly IntPtr HwndTop = IntPtr.Zero;
     private static readonly IntPtr HwndTopMost = new(-1);
     private static readonly IntPtr HwndNoTopMost = new(-2);
     private const uint SwpNoSize = 0x0001;
     private const uint SwpNoMove = 0x0002;
     private const uint SwpNoActivate = 0x0010;
+    private const uint SwpShowWindow = 0x0040;
+
+    private const uint EventSystemForeground = 0x0003;
+    private const uint WineventOutOfContext = 0x0000;
 
     private const uint MonitorDefaultToNearest = 2;
     private const int MdtEffectiveDpi = 0;
@@ -30,6 +37,15 @@ public static class WindowPositioner
         public int X;
         public int Y;
     }
+
+    public delegate void WinEventDelegate(
+        IntPtr hWinEventHook,
+        uint eventType,
+        IntPtr hwnd,
+        int idObject,
+        int idChild,
+        uint dwEventThread,
+        uint dwmsEventTime);
 
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromPoint(NativePoint pt, uint dwFlags);
@@ -45,6 +61,22 @@ public static class WindowPositioner
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetWinEventHook(
+        uint eventMin,
+        uint eventMax,
+        IntPtr hmodWinEventProc,
+        WinEventDelegate lpfnWinEventProc,
+        uint idProcess,
+        uint idThread,
+        uint dwFlags);
+
+    [DllImport("user32.dll")]
+    private static extern bool UnhookWinEvent(IntPtr hWinEventHook);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
 
     public static IReadOnlyList<MonitorOption> GetAvailableMonitors()
     {
@@ -82,9 +114,9 @@ public static class WindowPositioner
         double workHeight = screen.WorkingArea.Height / scaleY;
 
         double w = window.ActualWidth > 0 ? window.ActualWidth : window.Width;
-        if (double.IsNaN(w) || w <= 0) w = 300;
+        if (double.IsNaN(w) || w <= 0) w = 304;
         double h = window.ActualHeight > 0 ? window.ActualHeight : window.Height;
-        if (double.IsNaN(h) || h <= 0) h = 180;
+        if (double.IsNaN(h) || h <= 0) h = 220;
 
         double left;
         double top;
@@ -96,7 +128,6 @@ public static class WindowPositioner
             left = settings.CustomLeft.Value;
             top = settings.CustomTop.Value;
 
-            // Keep inside virtual desktop bounds if monitor layout changed
             double vLeft = SystemParameters.VirtualScreenLeft;
             double vTop = SystemParameters.VirtualScreenTop;
             double vRight = vLeft + SystemParameters.VirtualScreenWidth;
@@ -122,7 +153,7 @@ public static class WindowPositioner
         window.Top = top;
     }
 
-    public static void ApplyLayerAndClickThrough(Window window, WidgetLayerMode layerMode, bool clickThrough)
+    public static void ApplyLayerAndClickThrough(Window window, WidgetLayerMode layerMode, bool clickThrough, bool bringVisibleNow = false)
     {
         IntPtr hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero)
@@ -131,7 +162,7 @@ public static class WindowPositioner
         }
 
         int exStyle = GetWindowLong(hwnd, GwlExStyle);
-        exStyle |= WsExToolWindow; // Keep out of Alt+Tab and taskbar
+        exStyle |= WsExToolWindow | WsExNoActivate;
         if (clickThrough)
         {
             exStyle |= WsExTransparent;
@@ -145,14 +176,41 @@ public static class WindowPositioner
         if (layerMode == WidgetLayerMode.AlwaysOnTop)
         {
             window.Topmost = true;
-            SetWindowPos(hwnd, HwndTopMost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
+            SetWindowPos(hwnd, HwndTopMost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate | SwpShowWindow);
         }
         else
         {
             window.Topmost = false;
-            SetWindowPos(hwnd, HwndNoTopMost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
-            SetWindowPos(hwnd, HwndBottom, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
+            if (bringVisibleNow)
+            {
+                // Ensure the widget surfaces above Progman/WorkerW (Win11 24H2/25H2 raised desktop)
+                // without staying Topmost over normal apps once the user switches windows.
+                BringAboveDesktop(window);
+            }
+            else
+            {
+                SetWindowPos(hwnd, HwndNoTopMost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
+            }
         }
+    }
+
+    public static void BringAboveDesktop(Window window)
+    {
+        IntPtr hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero)
+        {
+            return;
+        }
+
+        if (window.WindowState == WindowState.Minimized)
+        {
+            window.WindowState = WindowState.Normal;
+        }
+
+        // Briefly assert TopMost then NoTopMost with SWP_NOACTIVATE so the widget sits cleanly
+        // above Progman/WorkerW after Win+D (Show Desktop) without stealing focus or covering future windows.
+        SetWindowPos(hwnd, HwndTopMost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate | SwpShowWindow);
+        SetWindowPos(hwnd, HwndNoTopMost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate | SwpShowWindow);
     }
 
     public static void SendToBottom(Window window)
@@ -161,6 +219,58 @@ public static class WindowPositioner
         if (hwnd != IntPtr.Zero)
         {
             SetWindowPos(hwnd, HwndBottom, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
+        }
+    }
+
+    public static IDisposable WatchDesktopShowEvents(Action onDesktopActivated)
+    {
+        WinEventDelegate callback = (_, _, hwnd, _, _, _, _) =>
+        {
+            if (hwnd == IntPtr.Zero) return;
+            var sb = new StringBuilder(64);
+            if (GetClassName(hwnd, sb, sb.Capacity) > 0)
+            {
+                string cls = sb.ToString();
+                if (cls.Equals("Progman", StringComparison.OrdinalIgnoreCase) ||
+                    cls.Equals("WorkerW", StringComparison.OrdinalIgnoreCase))
+                {
+                    onDesktopActivated();
+                }
+            }
+        };
+
+        IntPtr hook = SetWinEventHook(
+            EventSystemForeground,
+            EventSystemForeground,
+            IntPtr.Zero,
+            callback,
+            0,
+            0,
+            WineventOutOfContext);
+
+        return new WinEventHookHandle(hook, callback);
+    }
+
+    private sealed class WinEventHookHandle : IDisposable
+    {
+        private IntPtr _hook;
+        // Keep delegate rooted for GC lifetime of the unmanaged hook
+        private WinEventDelegate? _pinnedCallback;
+
+        public WinEventHookHandle(IntPtr hook, WinEventDelegate callback)
+        {
+            _hook = hook;
+            _pinnedCallback = callback;
+        }
+
+        public void Dispose()
+        {
+            if (_hook != IntPtr.Zero)
+            {
+                UnhookWinEvent(_hook);
+                _hook = IntPtr.Zero;
+            }
+            _pinnedCallback = null;
         }
     }
 
