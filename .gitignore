@@ -16,6 +16,7 @@ dist/
 *.appxsym
 *.pfx
 *.cer
+packaging/Package.appxmanifest
 
 # Superpowers scratch ledger
 .superpowers/

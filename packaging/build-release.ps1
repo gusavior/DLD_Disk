@@ -42,6 +42,15 @@ if (-not $MsixOnly) {
     Write-Host "    ZIP portatil gerado em: $zipPath" -ForegroundColor Green
 }
 
+$manifestPath = Join-Path $repoRoot "packaging\Package.appxmanifest"
+if (-not (Test-Path $manifestPath)) {
+    if ($MsixOnly) {
+        throw "Arquivo packaging\Package.appxmanifest nao encontrado."
+    }
+    Write-Host "==> Manifesto MSIX local ausente; encerrando apos gerar o ZIP portatil." -ForegroundColor Yellow
+    exit 0
+}
+
 if (Test-Path $msixLayoutDir) { Remove-Item $msixLayoutDir -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $msixLayoutDir | Out-Null
 
@@ -54,7 +63,7 @@ if ($LASTEXITCODE -ne 0) { throw "Falha ao publicar DLD.Helper (MSIX)." }
     -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:StoreBuild=true -o $msixLayoutDir --nologo
 if ($LASTEXITCODE -ne 0) { throw "Falha ao publicar DLD.Widget (MSIX)." }
 
-Copy-Item (Join-Path $repoRoot "packaging\Package.appxmanifest") (Join-Path $msixLayoutDir "AppxManifest.xml")
+Copy-Item $manifestPath (Join-Path $msixLayoutDir "AppxManifest.xml")
 $msixAssetsDst = Join-Path $msixLayoutDir "Assets"
 New-Item -ItemType Directory -Force -Path $msixAssetsDst | Out-Null
 Copy-Item (Join-Path $repoRoot "assets\msix\*.png") $msixAssetsDst -Force

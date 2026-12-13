@@ -89,8 +89,8 @@ Para detalhes técnicos e reversão manual, veja [docs/OTIMIZADOR.md](docs/OTIMI
 3. Na primeira execução, clique em **Ativar** no banner do widget (ou em **Configurações → Ativar Monitoramento a cada 1h**) para autorizar a leitura SMART/NVMe.
 4. Para remover tudo de forma limpa depois, execute o script `desinstalar.ps1` incluído na pasta.
 
-### Opção 2 — Microsoft Store (MSIX)
-O projeto também é preparado para publicação na **Microsoft Store** pelo **menor valor simbólico disponível na loja**, oferecendo instalação e atualizações automáticas para quem quiser apoiar por lá. Veja o guia completo de empacotamento e publicação em [docs/MICROSOFT_STORE.md](docs/MICROSOFT_STORE.md).
+### Opção 2 — Microsoft Store
+Você também pode baixar e instalar o **DLD Disk** gratuitamente direto pela **Microsoft Store** no Windows 10/11 (com instalação em 1 clique e atualizações automáticas) — basta pesquisar por **`DLD Disk`** na loja.
 
 ---
 
@@ -109,7 +109,7 @@ dotnet test DLD_Disk.sln
 # Compilar em modo Release
 dotnet build DLD_Disk.sln -c Release
 
-# Gerar ZIP portátil self-contained + layout MSIX (StoreBuild=true)
+# Gerar o pacote ZIP portátil self-contained
 powershell -NoProfile -ExecutionPolicy Bypass -File packaging\build-release.ps1
 ```
 
@@ -119,7 +119,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File packaging\build-release.ps1
 
 - [docs/SAUDE_SMART.md](docs/SAUDE_SMART.md) — Como funciona a leitura NVMe/SATA e a fórmula de Saúde Composta
 - [docs/OTIMIZADOR.md](docs/OTIMIZADOR.md) — Detalhes técnicos do otimizador, backup e reversão
-- [docs/MICROSOFT_STORE.md](docs/MICROSOFT_STORE.md) — Empacotamento MSIX e publicação na Microsoft Store
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Como contribuir com o projeto
 
 ---

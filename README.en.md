@@ -43,10 +43,13 @@ Modern NVMe and SATA SSDs can silently exhaust their **spare blocks (*Available 
 
 ## Installation
 
-### GitHub Releases (Portable ZIP — Free)
+### Option 1 — GitHub Releases (Portable ZIP — Free)
 1. Download `DLD-Disk-*-win-x64-portable.zip` from the [Releases](https://github.com/gusavior/DLD_Disk/releases) page (self-contained — no separate .NET install needed).
 2. Extract to a permanent folder (on multi-user PCs, prefer a protected folder such as `C:\Program Files\DLD_Disk` if enabling the hourly scheduled task) and run `DLD.Widget.exe`.
 3. Click **Enable** on the widget banner (or **Settings → Enable 1h Auto-Monitoring**) to authorize hardware SMART/NVMe reads.
+
+### Option 2 — Microsoft Store
+You can also download and install **DLD Disk** for free directly from the **Microsoft Store** on Windows 10/11 (1-click install and automatic updates) — just search for **`DLD Disk`** in the Store.
 
 ### Build from Source
 

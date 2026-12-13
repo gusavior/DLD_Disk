@@ -8,7 +8,7 @@ Obrigado pelo interesse em ajudar a evoluir o **DLD Disk** (*Don't Let Die Disk*
 - `src/DLD.Helper` — Executável auxiliar sem janela (`asInvoker`, elevado sob demanda via `runas` ou tarefa agendada) responsável por ler SMART/NVMe e aplicar/reverter otimizações.
 - `src/DLD.Widget` — Interface WPF do widget flutuante, bandeja do sistema e janela principal de 4 abas.
 - `tests/DLD.Core.Tests` — Suíte de testes unitários em `xUnit`.
-- `packaging/` — Manifesto MSIX e scripts de empacotamento portátil e Microsoft Store.
+- `packaging/` — Scripts de empacotamento e desinstalação portátil.
 
 ## Regras de Qualidade
 
