@@ -28,13 +28,15 @@ public sealed class DiskCardViewModel : ObservableObject
     private DiskSnapshot _snapshot;
     private DateTimeOffset? _capturedAtUtc;
     private int _lowFreeSpaceThreshold = 15;
+    private bool _mediaErrorsIncreasing;
 
-    public DiskCardViewModel(DiskSnapshot snapshot, DateTimeOffset? capturedAtUtc, int lowFreeSpaceThreshold = 15)
+    public DiskCardViewModel(DiskSnapshot snapshot, DateTimeOffset? capturedAtUtc, int lowFreeSpaceThreshold = 15, bool mediaErrorsIncreasing = false)
     {
         _snapshot = snapshot;
         _capturedAtUtc = capturedAtUtc;
         _lowFreeSpaceThreshold = lowFreeSpaceThreshold;
-        ApplySnapshot(snapshot, capturedAtUtc, lowFreeSpaceThreshold);
+        _mediaErrorsIncreasing = mediaErrorsIncreasing;
+        ApplySnapshot(snapshot, capturedAtUtc, lowFreeSpaceThreshold, mediaErrorsIncreasing);
     }
 
     public string DiskId => _snapshot.DiskId;
@@ -150,10 +152,11 @@ public sealed class DiskCardViewModel : ObservableObject
         private set => SetProperty(ref _tooltipText, value);
     }
 
-    public void ApplySnapshot(DiskSnapshot snapshot, DateTimeOffset? capturedAtUtc, int lowFreeSpaceThreshold = 15)
+    public void ApplySnapshot(DiskSnapshot snapshot, DateTimeOffset? capturedAtUtc, int lowFreeSpaceThreshold = 15, bool mediaErrorsIncreasing = false)
     {
         _capturedAtUtc = capturedAtUtc;
         _lowFreeSpaceThreshold = lowFreeSpaceThreshold;
+        _mediaErrorsIncreasing = mediaErrorsIncreasing;
         FreeSpacePercent = snapshot.FreeSpacePercent;
 
         ReevaluateLocalized(snapshot);
@@ -191,7 +194,8 @@ public sealed class DiskCardViewModel : ObservableObject
             baseSnapshot.IsWindowsReadOnly,
             baseSnapshot.FreeSpacePercent,
             _lowFreeSpaceThreshold,
-            lang);
+            lang,
+            _mediaErrorsIncreasing);
 
         _snapshot = baseSnapshot with
         {

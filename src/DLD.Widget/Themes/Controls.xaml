@@ -1,23 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <SolidColorBrush x:Key="CardBgBrush" Color="#0F172A" />
-    <SolidColorBrush x:Key="CardSurfaceBrush" Color="#162033" />
-    <SolidColorBrush x:Key="CardBorderBrush" Color="#263348" />
-    <SolidColorBrush x:Key="WindowBgBrush" Color="#0B1220" />
-    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F1F5F9" />
-    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#94A3B8" />
-    <SolidColorBrush x:Key="DividerBrush" Color="#1E293B" />
-    <SolidColorBrush x:Key="HoverBgBrush" Color="#1E293B" />
-    <SolidColorBrush x:Key="AccentBrush" Color="#34D399" />
-    <SolidColorBrush x:Key="AccentTextBrush" Color="#06281E" />
-    <SolidColorBrush x:Key="AlertBgWarningBrush" Color="#2D2310" />
-    <SolidColorBrush x:Key="AlertBgCriticalBrush" Color="#31151B" />
-    <SolidColorBrush x:Key="StatusGoodBrush" Color="#34D399" />
-    <SolidColorBrush x:Key="StatusWarnBrush" Color="#FBBF24" />
-    <SolidColorBrush x:Key="StatusCritBrush" Color="#F87171" />
-    <SolidColorBrush x:Key="StatusUnknownBrush" Color="#9CA3AF" />
-
-    <!-- Implicit readable styles for Dark Theme controls -->
+    <!-- Shared readable control styles referencing DynamicResource theme brushes -->
     <Style TargetType="TabItem">
         <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
@@ -118,7 +101,7 @@
                                Focusable="False"
                                PopupAnimation="Slide">
                             <Border MinWidth="{TemplateBinding ActualWidth}"
-                                    MaxHeight="240"
+                                    MaxHeight="280"
                                     Background="{DynamicResource CardSurfaceBrush}"
                                     BorderBrush="{DynamicResource CardBorderBrush}"
                                     BorderThickness="1"

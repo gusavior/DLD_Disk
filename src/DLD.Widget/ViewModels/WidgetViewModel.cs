@@ -1,5 +1,8 @@
 using System.Collections.ObjectModel;
+using DLD.Core.Health;
 using DLD.Core.Models;
+using DLD.Core.Native;
+using DLD.Core.Storage;
 using DLD.Widget.Services;
 
 namespace DLD.Widget.ViewModels;
@@ -65,19 +68,32 @@ public sealed class WidgetViewModel : ObservableObject
 
         var incomingIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        var allHistory = HistoryLogStore.ReadAll(RuntimeEnvironmentInfo.GetHistoryLogPath());
+        var historyByDisk = allHistory
+            .GroupBy(e => e.DiskId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<HealthHistoryEntry>)g.ToArray(), StringComparer.OrdinalIgnoreCase);
+
         foreach (var disk in sourceDisks.OrderBy(d => d.PhysicalIndex))
         {
             if (!incomingIds.Add(disk.DiskId))
             {
                 continue;
             }
+
+            bool mediaIncreasing = false;
+            if (disk.Smart.Source == HealthSource.NvmeDirect && historyByDisk.TryGetValue(disk.DiskId, out var entries))
+            {
+                var trend = HistoryAnalyzer.AnalyzeMediaErrorTrend(entries, LocalizationProxy.Instance.Language, disk.Smart.MediaErrors);
+                mediaIncreasing = trend.Kind == MediaErrorTrendKind.Increasing;
+            }
+
             if (existingById.TryGetValue(disk.DiskId, out var existing))
             {
-                existing.ApplySnapshot(disk, snapshot?.CapturedAtUtc, lowFreeSpaceThreshold);
+                existing.ApplySnapshot(disk, snapshot?.CapturedAtUtc, lowFreeSpaceThreshold, mediaIncreasing);
             }
             else
             {
-                Disks.Add(new DiskCardViewModel(disk, snapshot?.CapturedAtUtc, lowFreeSpaceThreshold));
+                Disks.Add(new DiskCardViewModel(disk, snapshot?.CapturedAtUtc, lowFreeSpaceThreshold, mediaIncreasing));
             }
         }
 

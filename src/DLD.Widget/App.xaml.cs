@@ -7,6 +7,7 @@ using DLD.Core.Models;
 using DLD.Core.Native;
 using DLD.Core.Storage;
 using DLD.Widget.Services;
+using DLD.Widget.Themes;
 using DLD.Widget.ViewModels;
 using DLD.Widget.Views;
 using Forms = System.Windows.Forms;
@@ -88,22 +89,18 @@ public partial class App : System.Windows.Application
 
     public void ApplyTheme(AppThemeMode mode)
     {
-        if (_appliedThemeMode == mode && Resources.MergedDictionaries.Count > 0)
+        if (_appliedThemeMode == mode && Resources.MergedDictionaries.Count >= 2)
         {
             return;
         }
 
         _appliedThemeMode = mode;
-        bool useDark = mode switch
-        {
-            AppThemeMode.Dark => true,
-            AppThemeMode.Light => false,
-            _ => SettingsService.IsWindowsDarkThemeEnabled()
-        };
+        var palette = ThemePaletteFactory.CreatePaletteDictionary(mode);
+        var controls = new ResourceDictionary { Source = new Uri("Themes/Controls.xaml", UriKind.Relative) };
 
-        string uri = useDark ? "Themes/DarkTheme.xaml" : "Themes/LightTheme.xaml";
         Resources.MergedDictionaries.Clear();
-        Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri(uri, UriKind.Relative) });
+        Resources.MergedDictionaries.Add(palette);
+        Resources.MergedDictionaries.Add(controls);
     }
 
     public void UpdateOpacityLive(double normalizedOpacity)

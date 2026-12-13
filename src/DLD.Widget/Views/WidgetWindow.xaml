@@ -93,14 +93,17 @@
     </Window.Resources>
 
     <Border x:Name="RootCard"
-            Margin="6"
+            Margin="8"
             CornerRadius="10"
-            BorderThickness="1"
-            BorderBrush="{DynamicResource CardBorderBrush}"
+            BorderThickness="{DynamicResource WidgetCardBorderThickness}"
+            BorderBrush="{DynamicResource WidgetCardBorderBrush}"
             Background="{DynamicResource CardBgBrush}"
             Opacity="{Binding CardOpacity}">
         <Border.Effect>
-            <DropShadowEffect BlurRadius="14" ShadowDepth="2" Opacity="0.35" Color="#000000" />
+            <DropShadowEffect BlurRadius="{DynamicResource WidgetShadowBlur}"
+                              ShadowDepth="{DynamicResource WidgetShadowDepth}"
+                              Opacity="{DynamicResource WidgetShadowOpacity}"
+                              Color="{DynamicResource WidgetShadowColor}" />
         </Border.Effect>
 
         <StackPanel>

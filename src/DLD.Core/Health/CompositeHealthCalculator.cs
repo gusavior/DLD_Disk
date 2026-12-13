@@ -11,7 +11,8 @@ public static class CompositeHealthCalculator
         bool isWindowsReadOnly,
         double? freeSpacePercent,
         int lowFreeSpaceThresholdPercent = 15,
-        AppLanguage language = AppLanguage.PtBr)
+        AppLanguage language = AppLanguage.PtBr,
+        bool mediaErrorsIncreasing = false)
     {
         AppLanguage lang = DldStrings.ResolveEffective(language);
         var alerts = new List<DiskAlert>();
@@ -23,7 +24,7 @@ public static class CompositeHealthCalculator
 
         if (smart.Source == HealthSource.NvmeDirect)
         {
-            compositeHealth = EvaluateNvme(smart, alerts, breakdownParts, lang);
+            compositeHealth = EvaluateNvme(smart, alerts, breakdownParts, lang, mediaErrorsIncreasing);
         }
         else if (smart.Source == HealthSource.SataDirect)
         {
@@ -67,7 +68,7 @@ public static class CompositeHealthCalculator
             string.Join(" | ", breakdownParts));
     }
 
-    private static int EvaluateNvme(SmartHealthData smart, List<DiskAlert> alerts, List<string> breakdown, AppLanguage lang)
+    private static int EvaluateNvme(SmartHealthData smart, List<DiskAlert> alerts, List<string> breakdown, AppLanguage lang, bool mediaErrorsIncreasing)
     {
         int percentageUsed = smart.PercentageUsed ?? 0;
         int wearScore = Math.Clamp(100 - percentageUsed, 0, 100);
@@ -104,9 +105,13 @@ public static class CompositeHealthCalculator
         if (mediaPenalty > 0)
         {
             breakdown.Add(DldStrings.Format("BreakdownNvmeMediaErrors", lang, mediaErrors, mediaPenalty));
+            // Stable historical media errors (1..100) show as Warning (amber); >100 or actively increasing errors escalate to Critical (red)
+            AlertSeverity severity = (mediaErrors > 100 || mediaErrorsIncreasing)
+                ? AlertSeverity.Critical
+                : AlertSeverity.Warning;
             alerts.Add(new DiskAlert(
                 "NVME_MEDIA_ERRORS",
-                mediaErrors > 10 ? AlertSeverity.Critical : AlertSeverity.Warning,
+                severity,
                 DldStrings.Get("AlertNvmeMediaTitle", lang),
                 DldStrings.Format("AlertNvmeMediaMsg", lang, mediaErrors)));
         }

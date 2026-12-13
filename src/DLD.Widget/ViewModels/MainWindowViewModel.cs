@@ -735,7 +735,17 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable
         [
             (AppThemeMode.Dark, loc["ThemeDark"]),
             (AppThemeMode.Light, loc["ThemeLight"]),
-            (AppThemeMode.FollowWindows, loc["ThemeWindows"])
+            (AppThemeMode.FollowWindows, loc["ThemeWindows"]),
+            (AppThemeMode.CarbonRed, loc["ThemeCarbonRed"]),
+            (AppThemeMode.GraphiteAmber, loc["ThemeGraphiteAmber"]),
+            (AppThemeMode.CrimsonDark, loc["ThemeCrimsonDark"]),
+            (AppThemeMode.ForestDark, loc["ThemeForestDark"]),
+            (AppThemeMode.CalmBlueLight, loc["ThemeCalmBlueLight"]),
+            (AppThemeMode.CalmGreenLight, loc["ThemeCalmGreenLight"]),
+            (AppThemeMode.GamerPinkDark, loc["ThemeGamerPinkDark"]),
+            (AppThemeMode.WhitePinkLight, loc["ThemeWhitePinkLight"]),
+            (AppThemeMode.BlackGreen, loc["ThemeBlackGreen"]),
+            (AppThemeMode.ViceCityNeon, loc["ThemeViceCityNeon"])
         ]);
 
         UpsertOptions(LayerOptions,

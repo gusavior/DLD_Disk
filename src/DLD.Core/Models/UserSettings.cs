@@ -21,7 +21,17 @@ public enum AppThemeMode
 {
     Dark = 0,
     Light = 1,
-    FollowWindows = 2
+    FollowWindows = 2,
+    CarbonRed = 3,
+    GraphiteAmber = 4,
+    CrimsonDark = 5,
+    ForestDark = 6,
+    CalmBlueLight = 7,
+    CalmGreenLight = 8,
+    GamerPinkDark = 9,
+    WhitePinkLight = 10,
+    BlackGreen = 11,
+    ViceCityNeon = 12
 }
 
 public sealed record UserSettings
