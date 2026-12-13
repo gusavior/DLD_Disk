@@ -128,7 +128,13 @@ public sealed class SearchIndexingOptimization : IOptimizationAction
             try
             {
                 csm.IncludedInCrawlScope(url, out int included);
-                return included != 0;
+                if (included != 0)
+                {
+                    return true;
+                }
+
+                csm.HasChildScopeRule(url, out int hasChild);
+                return hasChild != 0;
             }
             finally
             {

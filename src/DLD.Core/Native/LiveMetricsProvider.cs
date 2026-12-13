@@ -102,7 +102,8 @@ public sealed class LiveMetricsProvider : IDisposable
 
                 if (TryParseLeadingPhysicalIndex(name, out int diskIndex))
                 {
-                    double value = item.FmtValue.CStatus == 0
+                    // Accept both PDH_CSTATUS_VALID_DATA (0) and PDH_CSTATUS_NEW_DATA (1)
+                    double value = item.FmtValue.CStatus is 0 or 1
                         ? Math.Clamp(item.FmtValue.DoubleValue, 0.0, 100.0)
                         : 0.0;
                     result[diskIndex] = value;
@@ -126,49 +127,57 @@ public sealed class LiveMetricsProvider : IDisposable
         {
             var partitionToDisk = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             using (var partSearcher = new ManagementObjectSearcher("SELECT DeviceID, DiskIndex FROM Win32_DiskPartition"))
+            using (var partResults = partSearcher.Get())
             {
-                foreach (ManagementObject p in partSearcher.Get())
+                foreach (ManagementBaseObject mo in partResults)
                 {
-                    string? partId = Convert.ToString(p["DeviceID"]);
-                    if (!string.IsNullOrWhiteSpace(partId) && p["DiskIndex"] is not null)
+                    using (mo)
                     {
-                        partitionToDisk[partId] = Convert.ToInt32(p["DiskIndex"]);
+                        string? partId = Convert.ToString(mo["DeviceID"]);
+                        if (!string.IsNullOrWhiteSpace(partId) && mo["DiskIndex"] is not null)
+                        {
+                            partitionToDisk[partId] = Convert.ToInt32(mo["DiskIndex"]);
+                        }
                     }
                 }
             }
 
             using var assocSearcher = new ManagementObjectSearcher("SELECT Antecedent, Dependent FROM Win32_LogicalDiskToPartition");
-            foreach (ManagementObject assoc in assocSearcher.Get())
+            using var assocResults = assocSearcher.Get();
+            foreach (ManagementBaseObject assoc in assocResults)
             {
-                string? ant = Convert.ToString(assoc["Antecedent"]);
-                string? dep = Convert.ToString(assoc["Dependent"]);
-                if (string.IsNullOrWhiteSpace(ant) || string.IsNullOrWhiteSpace(dep))
+                using (assoc)
                 {
-                    continue;
-                }
+                    string? ant = Convert.ToString(assoc["Antecedent"]);
+                    string? dep = Convert.ToString(assoc["Dependent"]);
+                    if (string.IsNullOrWhiteSpace(ant) || string.IsNullOrWhiteSpace(dep))
+                    {
+                        continue;
+                    }
 
-                string? partId = ExtractQuotedDeviceId(ant);
-                string? driveLetter = ExtractQuotedDeviceId(dep);
-                if (partId is null || driveLetter is null || !partitionToDisk.TryGetValue(partId, out int diskIndex))
-                {
-                    continue;
-                }
+                    string? partId = ExtractQuotedDeviceId(ant);
+                    string? driveLetter = ExtractQuotedDeviceId(dep);
+                    if (partId is null || driveLetter is null || !partitionToDisk.TryGetValue(partId, out int diskIndex))
+                    {
+                        continue;
+                    }
 
-                string root = driveLetter.EndsWith('\\') ? driveLetter : driveLetter + "\\";
-                if (!lettersByDisk.TryGetValue(diskIndex, out var list))
-                {
-                    list = [];
-                    lettersByDisk[diskIndex] = list;
-                }
-                if (!list.Contains(driveLetter, StringComparer.OrdinalIgnoreCase))
-                {
-                    list.Add(driveLetter);
-                }
+                    string root = driveLetter.EndsWith('\\') ? driveLetter : driveLetter + "\\";
+                    if (!lettersByDisk.TryGetValue(diskIndex, out var list))
+                    {
+                        list = [];
+                        lettersByDisk[diskIndex] = list;
+                    }
+                    if (!list.Contains(driveLetter, StringComparer.OrdinalIgnoreCase))
+                    {
+                        list.Add(driveLetter);
+                    }
 
-                if (NativeStorageInterop.TryGetFreeSpace(root, out ulong total, out ulong free))
-                {
-                    totalsByDisk.TryGetValue(diskIndex, out var agg);
-                    totalsByDisk[diskIndex] = (agg.Total + total, agg.Free + free);
+                    if (NativeStorageInterop.TryGetFreeSpace(root, out ulong total, out ulong free))
+                    {
+                        totalsByDisk.TryGetValue(diskIndex, out var agg);
+                        totalsByDisk[diskIndex] = (agg.Total + total, agg.Free + free);
+                    }
                 }
             }
         }

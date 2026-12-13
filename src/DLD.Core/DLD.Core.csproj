@@ -7,7 +7,7 @@
     <LangVersion>12.0</LangVersion>
     <AssemblyName>DLD.Core</AssemblyName>
     <RootNamespace>DLD.Core</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>DLD Disk</Product>
     <Authors>Gustavo (gusavior)</Authors>
   </PropertyGroup>

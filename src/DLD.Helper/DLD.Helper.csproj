@@ -8,7 +8,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>DLD.Helper</AssemblyName>
     <RootNamespace>DLD.Helper</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>DLD Disk Helper</Product>
     <Authors>Gustavo (gusavior)</Authors>
   </PropertyGroup>

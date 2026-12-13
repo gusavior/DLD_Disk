@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using DLD.Core.Models;
+using DLD.Widget.Services;
 
 namespace DLD.Widget.ViewModels;
 
@@ -10,6 +11,7 @@ public sealed class WidgetViewModel : ObservableObject
     private double _cardOpacity = 0.88;
     private string _statusFooterText = string.Empty;
     private DateTimeOffset? _lastSmartScanUtc;
+    private int _lowFreeSpaceThreshold = 15;
 
     public ObservableCollection<DiskCardViewModel> Disks { get; } = [];
 
@@ -43,13 +45,17 @@ public sealed class WidgetViewModel : ObservableObject
         private set => SetProperty(ref _lastSmartScanUtc, value);
     }
 
-    public void ApplyHealthSnapshot(HealthSnapshotFile? snapshot, IReadOnlyList<DiskSnapshot>? basicFallbackDisks = null)
+    public void ApplyHealthSnapshot(
+        HealthSnapshotFile? snapshot,
+        IReadOnlyList<DiskSnapshot>? basicFallbackDisks = null,
+        int lowFreeSpaceThreshold = 15)
     {
+        _lowFreeSpaceThreshold = lowFreeSpaceThreshold;
         var sourceDisks = snapshot?.Disks ?? basicFallbackDisks ?? Array.Empty<DiskSnapshot>();
         LastSmartScanUtc = snapshot?.CapturedAtUtc;
 
-        bool anyRealSmart = sourceDisks.Any(d => d.Smart.Source is HealthSource.NvmeDirect or HealthSource.SataDirect);
-        NeedsSmartActivation = snapshot is null || (!anyRealSmart && sourceDisks.Any(d => d.BusType != DiskBusType.Usb));
+        // Hide the activation banner once a real elevated snapshot file has been written (even on RAID/VMD systems)
+        NeedsSmartActivation = snapshot is null;
 
         var existingById = new Dictionary<string, DiskCardViewModel>(StringComparer.OrdinalIgnoreCase);
         foreach (var d in Disks)
@@ -67,11 +73,11 @@ public sealed class WidgetViewModel : ObservableObject
             }
             if (existingById.TryGetValue(disk.DiskId, out var existing))
             {
-                existing.ApplySnapshot(disk, snapshot?.CapturedAtUtc);
+                existing.ApplySnapshot(disk, snapshot?.CapturedAtUtc, lowFreeSpaceThreshold);
             }
             else
             {
-                Disks.Add(new DiskCardViewModel(disk, snapshot?.CapturedAtUtc));
+                Disks.Add(new DiskCardViewModel(disk, snapshot?.CapturedAtUtc, lowFreeSpaceThreshold));
             }
         }
 
@@ -83,9 +89,7 @@ public sealed class WidgetViewModel : ObservableObject
             }
         }
 
-        StatusFooterText = snapshot is not null
-            ? $"SMART: {snapshot.CapturedAtUtc.ToLocalTime():HH:mm}"
-            : "SMART pendente";
+        RefreshFooterText();
     }
 
     public void UpdateLiveUsage(IReadOnlyDictionary<int, double> usageByPhysicalIndex)
@@ -99,14 +103,36 @@ public sealed class WidgetViewModel : ObservableObject
         }
     }
 
-    public void UpdateLiveFreeSpace(IReadOnlyDictionary<int, DiskSpaceInfo> spaceByPhysicalIndex)
+    public void UpdateLiveFreeSpace(IReadOnlyDictionary<int, DiskSpaceInfo> spaceByPhysicalIndex, int lowFreeSpaceThreshold)
     {
+        _lowFreeSpaceThreshold = lowFreeSpaceThreshold;
         foreach (var disk in Disks)
         {
-            if (spaceByPhysicalIndex.TryGetValue(disk.PhysicalIndex, out var info))
-            {
-                disk.UpdateSpace(info);
-            }
+            spaceByPhysicalIndex.TryGetValue(disk.PhysicalIndex, out var info);
+            disk.UpdateSpace(info, lowFreeSpaceThreshold);
         }
+    }
+
+    public void RefreshLocalization(int lowFreeSpaceThreshold)
+    {
+        _lowFreeSpaceThreshold = lowFreeSpaceThreshold;
+        foreach (var disk in Disks)
+        {
+            disk.RefreshLocalization(lowFreeSpaceThreshold);
+        }
+        RefreshFooterText();
+    }
+
+    public void RefreshFooterText()
+    {
+        if (IsScanning)
+        {
+            StatusFooterText = LocalizationProxy.Instance["WidgetReadingSmart"];
+            return;
+        }
+
+        StatusFooterText = LastSmartScanUtc.HasValue
+            ? LocalizationProxy.Instance.Format("WidgetSmartTime", LastSmartScanUtc.Value.ToLocalTime().ToString("HH:mm"))
+            : LocalizationProxy.Instance["WidgetSmartPending"];
     }
 }

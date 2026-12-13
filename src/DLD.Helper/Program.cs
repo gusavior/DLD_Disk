@@ -15,6 +15,8 @@ public static class Program
             return 1;
         }
 
+        TryClearLastError();
+
         try
         {
             string cmd = args[0].ToLowerInvariant();
@@ -28,6 +30,12 @@ public static class Program
                 case "--scan-health":
                     if (!ElevationGuard.IsElevated()) return ElevationGuard.ExitCodeAccessDenied;
                     RunHealthScan();
+                    return 0;
+
+                case "--scan-volume":
+                    if (!ElevationGuard.IsElevated()) return ElevationGuard.ExitCodeAccessDenied;
+                    string? vol = volumeArg ?? (args.Length >= 2 ? args[1] : null);
+                    RunVolumeIntegrityScan(vol);
                     return 0;
 
                 case "--install-schedule":
@@ -80,7 +88,7 @@ public static class Program
     {
         var settings = JsonAtomicStore.TryRead<UserSettings>(RuntimeEnvironmentInfo.GetUserSettingsPath()) ?? new UserSettings();
         var scanner = new PhysicalDiskScanner();
-        var snapshot = scanner.ScanAllDisks(settings.LowFreeSpaceWarningPercent);
+        var snapshot = scanner.ScanAllDisks(settings.LowFreeSpaceWarningPercent, settings.Language);
 
         JsonAtomicStore.WriteAtomic(
             RuntimeEnvironmentInfo.GetHealthSnapshotPath(),
@@ -101,6 +109,37 @@ public static class Program
             RuntimeEnvironmentInfo.GetHistoryLogPath(),
             historyEntries,
             grantUsersReadAccess: true);
+    }
+
+    private static void RunVolumeIntegrityScan(string? rawVolume)
+    {
+        if (string.IsNullOrWhiteSpace(rawVolume))
+        {
+            throw new ArgumentException("Informe o volume a verificar (ex.: C:).");
+        }
+
+        string norm = rawVolume.Trim().TrimEnd('\\').ToUpperInvariant();
+        if (norm.Length == 1 && char.IsLetter(norm[0])) norm += ":";
+        if (norm.Length != 2 || !char.IsLetter(norm[0]) || norm[1] != ':')
+        {
+            throw new ArgumentException($"Volume inválido: {rawVolume}");
+        }
+
+        // Online read-only NTFS scan (no reboot, no destructive writes)
+        var (exitCode, output) = ProcessRunner.Run("chkdsk.exe", $"{norm} /scan", timeoutMs: 120_000);
+        string excerpt = output.Length > 1500 ? output[^1500..] : output;
+
+        var result = new VolumeScanResult(
+            DateTimeOffset.UtcNow,
+            norm,
+            exitCode,
+            exitCode == 0,
+            excerpt);
+
+        JsonAtomicStore.WriteAtomic(
+            RuntimeEnvironmentInfo.GetVolumeScanResultPath(),
+            result,
+            grantUsersReadAccess: false);
     }
 
     private static void WriteOptimizerStatusSnapshot()
@@ -173,6 +212,19 @@ public static class Program
             }
         }
         return null;
+    }
+
+    private static void TryClearLastError()
+    {
+        try
+        {
+            string errPath = Path.Combine(RuntimeEnvironmentInfo.GetProgramDataDir(), "helper_last_error.txt");
+            if (File.Exists(errPath))
+            {
+                File.Delete(errPath);
+            }
+        }
+        catch { /* ignore */ }
     }
 
     private static void TryWriteLastError(string message)

@@ -1,6 +1,8 @@
-using System.Globalization;
 using System.Text;
+using DLD.Core.Health;
+using DLD.Core.Localization;
 using DLD.Core.Models;
+using DLD.Widget.Services;
 
 namespace DLD.Widget.ViewModels;
 
@@ -24,11 +26,15 @@ public sealed class DiskCardViewModel : ObservableObject
     private DiskVisualState _visualState = DiskVisualState.Unknown;
     private string _tooltipText = string.Empty;
     private DiskSnapshot _snapshot;
+    private DateTimeOffset? _capturedAtUtc;
+    private int _lowFreeSpaceThreshold = 15;
 
-    public DiskCardViewModel(DiskSnapshot snapshot, DateTimeOffset? capturedAtUtc)
+    public DiskCardViewModel(DiskSnapshot snapshot, DateTimeOffset? capturedAtUtc, int lowFreeSpaceThreshold = 15)
     {
         _snapshot = snapshot;
-        ApplySnapshot(snapshot, capturedAtUtc);
+        _capturedAtUtc = capturedAtUtc;
+        _lowFreeSpaceThreshold = lowFreeSpaceThreshold;
+        ApplySnapshot(snapshot, capturedAtUtc, lowFreeSpaceThreshold);
     }
 
     public string DiskId => _snapshot.DiskId;
@@ -96,9 +102,13 @@ public sealed class DiskCardViewModel : ObservableObject
         }
     }
 
-    public string UsageText => $"Uso {Math.Round(UsagePercent):0}%";
-    public string FreeSpaceText => FreeSpacePercent.HasValue ? $"Livre {Math.Round(FreeSpacePercent.Value):0}%" : "Livre —";
-    public string HealthText => CompositeHealth.HasValue ? $"Saúde {CompositeHealth.Value}%" : "Saúde N/D";
+    public string UsageText => LocalizationProxy.Instance.Format("MetricUsage", Math.Round(UsagePercent));
+    public string FreeSpaceText => FreeSpacePercent.HasValue
+        ? LocalizationProxy.Instance.Format("MetricFree", Math.Round(FreeSpacePercent.Value))
+        : LocalizationProxy.Instance["MetricFreeNa"];
+    public string HealthText => CompositeHealth.HasValue
+        ? LocalizationProxy.Instance.Format("MetricHealth", CompositeHealth.Value)
+        : LocalizationProxy.Instance["MetricHealthNa"];
     public string TemperatureText => TemperatureC.HasValue ? $"{TemperatureC.Value}°C" : string.Empty;
     public bool HasTemperature => TemperatureC.HasValue;
 
@@ -140,23 +150,65 @@ public sealed class DiskCardViewModel : ObservableObject
         private set => SetProperty(ref _tooltipText, value);
     }
 
-    public void ApplySnapshot(DiskSnapshot snapshot, DateTimeOffset? capturedAtUtc)
+    public void ApplySnapshot(DiskSnapshot snapshot, DateTimeOffset? capturedAtUtc, int lowFreeSpaceThreshold = 15)
     {
-        _snapshot = snapshot;
+        _capturedAtUtc = capturedAtUtc;
+        _lowFreeSpaceThreshold = lowFreeSpaceThreshold;
+        FreeSpacePercent = snapshot.FreeSpacePercent;
+
+        ReevaluateLocalized(snapshot);
+    }
+
+    public void UpdateSpace(DiskSpaceInfo? space, int lowFreeSpaceThreshold)
+    {
+        _lowFreeSpaceThreshold = lowFreeSpaceThreshold;
+        FreeSpacePercent = space?.FreePercent;
+        var updated = _snapshot with
+        {
+            FreeSpacePercent = space?.FreePercent,
+            TotalVolumeBytes = space?.TotalBytes,
+            FreeVolumeBytes = space?.FreeBytes,
+            DriveLetters = space?.DriveLetters ?? Array.Empty<string>()
+        };
+        ReevaluateLocalized(updated);
+    }
+
+    public void RefreshLocalization(int lowFreeSpaceThreshold)
+    {
+        _lowFreeSpaceThreshold = lowFreeSpaceThreshold;
+        ReevaluateLocalized(_snapshot);
+        OnPropertyChanged(nameof(UsageText));
+        OnPropertyChanged(nameof(FreeSpaceText));
+        OnPropertyChanged(nameof(HealthText));
+    }
+
+    private void ReevaluateLocalized(DiskSnapshot baseSnapshot)
+    {
+        AppLanguage lang = LocalizationProxy.Instance.Language;
+        var eval = CompositeHealthCalculator.Evaluate(
+            baseSnapshot.Smart,
+            baseSnapshot.MediaKind,
+            baseSnapshot.IsWindowsReadOnly,
+            baseSnapshot.FreeSpacePercent,
+            _lowFreeSpaceThreshold,
+            lang);
+
+        _snapshot = baseSnapshot with
+        {
+            CompositeHealth = eval.CompositeHealth,
+            HealthBreakdown = eval.BreakdownSummary,
+            Alerts = eval.Alerts
+        };
+
         OnPropertyChanged(nameof(Snapshot));
         OnPropertyChanged(nameof(DisplayName));
         OnPropertyChanged(nameof(BusBadge));
         OnPropertyChanged(nameof(DriveLettersBadge));
 
-        if (snapshot.FreeSpacePercent.HasValue)
-        {
-            FreeSpacePercent = snapshot.FreeSpacePercent;
-        }
+        CompositeHealth = _snapshot.CompositeHealth;
+        TemperatureC = _snapshot.Smart.TemperatureC;
 
-        CompositeHealth = snapshot.CompositeHealth;
-        TemperatureC = snapshot.Smart.TemperatureC;
-
-        var topAlert = snapshot.Alerts.OrderByDescending(a => a.Severity).FirstOrDefault();
+        var topAlert = _snapshot.Alerts.OrderByDescending(a => a.Severity).FirstOrDefault();
         HasAlert = topAlert is not null;
         IsCriticalAlert = topAlert?.Severity == AlertSeverity.Critical;
         PrimaryAlertText = topAlert is not null ? $"⚠ {topAlert.Title}" : string.Empty;
@@ -178,47 +230,42 @@ public sealed class DiskCardViewModel : ObservableObject
             VisualState = DiskVisualState.Unknown;
         }
 
-        TooltipText = BuildTooltip(snapshot, capturedAtUtc);
+        TooltipText = BuildTooltip(_snapshot, _capturedAtUtc, lang);
     }
 
-    public void UpdateSpace(DiskSpaceInfo space)
-    {
-        FreeSpacePercent = space.FreePercent;
-    }
-
-    private static string BuildTooltip(DiskSnapshot d, DateTimeOffset? capturedAtUtc)
+    private static string BuildTooltip(DiskSnapshot d, DateTimeOffset? capturedAtUtc, AppLanguage lang)
     {
         var sb = new StringBuilder();
-        var ptBr = CultureInfo.GetCultureInfo("pt-BR");
+        var culture = DldStrings.GetCulture(lang);
         sb.AppendLine($"{d.FriendlyName} ({d.BusType})");
 
         if (d.DriveLetters.Count > 0)
         {
-            sb.AppendLine($"Volumes: {string.Join(", ", d.DriveLetters)}");
+            sb.AppendLine(DldStrings.Format("TooltipVolumes", lang, string.Join(", ", d.DriveLetters)));
         }
 
         if (d.Smart.Source == HealthSource.NvmeDirect)
         {
-            sb.AppendLine($"Blocos reserva (Available Spare): {d.Smart.AvailableSpare}% (limiar {d.Smart.AvailableSpareThreshold}%)");
-            sb.AppendLine($"Desgaste reportado (Percentage Used): {d.Smart.PercentageUsed}%");
+            sb.AppendLine(DldStrings.Format("AttrNvmeSpare", lang, d.Smart.AvailableSpare ?? 0, d.Smart.AvailableSpareThreshold ?? 0));
+            sb.AppendLine(DldStrings.Format("AttrNvmeWear", lang, d.Smart.PercentageUsed ?? 0, d.Smart.CriticalWarning));
             if (d.Smart.DataUnitsWrittenBytes.HasValue)
             {
                 double tbw = d.Smart.DataUnitsWrittenBytes.Value / 1_000_000_000_000.0;
-                sb.AppendLine($"Total gravado: {tbw.ToString("0.00", ptBr)} TB");
+                sb.AppendLine(DldStrings.Format("AttrNvmeTbw", lang, tbw.ToString("0.00", culture)));
             }
-            sb.AppendLine($"Erros de mídia: {d.Smart.MediaErrors ?? 0}");
+            sb.AppendLine(DldStrings.Format("AttrNvmeErrorsHours", lang, d.Smart.MediaErrors ?? 0, d.Smart.PowerOnHours?.ToString("N0", culture) ?? "—"));
         }
         else if (d.Smart.Source == HealthSource.SataDirect)
         {
             if (d.Smart.SataLifeRemaining.HasValue)
             {
-                sb.AppendLine($"Vida útil SSD SATA: {d.Smart.SataLifeRemaining}%");
+                sb.AppendLine(DldStrings.Format("AttrSataLife", lang, d.Smart.SataLifeRemaining.Value));
             }
-            sb.AppendLine($"Setores realocados: {d.Smart.ReallocatedSectors ?? 0} | Pendentes: {d.Smart.PendingSectors ?? 0} | Incorrigíveis: {d.Smart.UncorrectableSectors ?? 0}");
+            sb.AppendLine(DldStrings.Format("AttrSataSectors", lang, d.Smart.ReallocatedSectors ?? 0, d.Smart.PendingSectors ?? 0, d.Smart.UncorrectableSectors ?? 0));
         }
         else
         {
-            sb.AppendLine(d.Smart.UnavailableReason ?? "Leitura SMART pendente ou indisponível");
+            sb.AppendLine(d.Smart.UnavailableReason ?? DldStrings.Get("SourceUnavailable", lang));
         }
 
         if (d.Alerts.Count > 0)
@@ -232,7 +279,7 @@ public sealed class DiskCardViewModel : ObservableObject
 
         if (capturedAtUtc.HasValue)
         {
-            sb.Append($"Última verificação SMART: {capturedAtUtc.Value.ToLocalTime():dd/MM HH:mm}");
+            sb.Append(DldStrings.Format("TooltipLastScan", lang, capturedAtUtc.Value.ToLocalTime().ToString("dd/MM HH:mm", culture)));
         }
 
         return sb.ToString().TrimEnd();

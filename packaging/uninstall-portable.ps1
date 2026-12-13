@@ -13,8 +13,16 @@ if ($LASTEXITCODE -eq 0) {
     $helper = Join-Path $PSScriptRoot "DLD.Helper.exe"
     if (Test-Path $helper) {
         Write-Host "Solicitando permissao de Administrador para remover a tarefa agendada DLD_Disk_HealthMonitor..." -ForegroundColor Yellow
-        Start-Process -FilePath $helper -ArgumentList "--remove-schedule" -Verb RunAs -Wait
-        Write-Host "[OK] Tarefa agendada removida." -ForegroundColor Green
+        try {
+            $proc = Start-Process -FilePath $helper -ArgumentList "--remove-schedule" -Verb RunAs -Wait -PassThru
+            if ($proc.ExitCode -eq 0) {
+                Write-Host "[OK] Tarefa agendada removida." -ForegroundColor Green
+            } else {
+                Write-Host "[AVISO] Nao foi possivel remover a tarefa agendada (codigo $($proc.ExitCode))." -ForegroundColor Yellow
+            }
+        } catch {
+            Write-Host "[AVISO] Remocao da tarefa agendada cancelada pelo usuario." -ForegroundColor Yellow
+        }
     }
 }
 

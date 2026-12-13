@@ -14,10 +14,20 @@ public sealed class OptimizerCoordinator
         _backupPath = backupPath;
     }
 
-    public static string BuildKey(OptimizationId id, string? targetVolume) =>
-        string.IsNullOrWhiteSpace(targetVolume)
-            ? id.ToString()
-            : $"{id}:{targetVolume.Trim().TrimEnd('\\').ToUpperInvariant()}";
+    public static string BuildKey(OptimizationId id, string? targetVolume)
+    {
+        if (string.IsNullOrWhiteSpace(targetVolume))
+        {
+            return id.ToString();
+        }
+
+        string norm = targetVolume.Trim().TrimEnd('\\').ToUpperInvariant();
+        if (norm.Length == 1 && char.IsLetter(norm[0]))
+        {
+            norm += ":";
+        }
+        return $"{id}:{norm}";
+    }
 
     public OptimizerBackupFile LoadBackup() =>
         JsonAtomicStore.TryRead<OptimizerBackupFile>(_backupPath) ?? new OptimizerBackupFile();

@@ -111,7 +111,7 @@ public static class NativeStorageInterop
 
         uint productOffset = BinaryPrimitives.ReadUInt32LittleEndian(output.AsSpan(16, 4));
         uint serialOffset = BinaryPrimitives.ReadUInt32LittleEndian(output.AsSpan(24, 4));
-        byte rawBusType = output[28];
+        uint rawBusType = BinaryPrimitives.ReadUInt32LittleEndian(output.AsSpan(28, 4));
 
         string? model = ReadNullTerminatedAscii(output, (int)productOffset, (int)bytesReturned);
         string? serial = ReadNullTerminatedAscii(output, (int)serialOffset, (int)bytesReturned);
@@ -119,7 +119,7 @@ public static class NativeStorageInterop
         DiskBusType bus = rawBusType switch
         {
             17 => DiskBusType.Nvme,
-            11 => DiskBusType.Sata,
+            3 or 11 => DiskBusType.Sata, // BusTypeAta (3) or BusTypeSata (11)
             7 => DiskBusType.Usb,
             1 or 10 => DiskBusType.Scsi,
             _ => DiskBusType.Unknown

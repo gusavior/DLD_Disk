@@ -38,6 +38,7 @@ public static class RuntimeEnvironmentInfo
     public static string GetHistoryLogPath() => Path.Combine(GetProgramDataDir(), "history.jsonl");
     public static string GetOptimizerBackupPath() => Path.Combine(GetProgramDataDir(), "optimizer_backup.json");
     public static string GetOptimizerStatusPath() => Path.Combine(GetLocalAppDataDir(), "optimizer_status.json");
+    public static string GetVolumeScanResultPath() => Path.Combine(GetLocalAppDataDir(), "volume_scan_result.json");
     public static string GetUserSettingsPath() => Path.Combine(GetLocalAppDataDir(), "settings.json");
 
     public static string GetHelperExecutablePath() =>

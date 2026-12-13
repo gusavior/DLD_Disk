@@ -1,4 +1,8 @@
 <p align="center">
+  <strong>Português (Brasil)</strong> • <a href="README.en.md">English</a> • <a href="README.es.md">Español</a>
+</p>
+
+<p align="center">
   <img src="assets/logo.png" alt="Logo do DLD Disk" width="128" height="128" />
 </p>
 
@@ -55,6 +59,8 @@ O **DLD Disk** (*Don't Let Die Disk*) resolve esse problema de forma leve, trans
 - **Alertas nativos do Windows (*Toast*):** avisa sobre queda de blocos reserva, modo *Read-Only*, temperatura crítica e espaço livre baixo em SSDs (com cooldown de 6h para não incomodar).
 - **Histórico leve de escrita (7+ dias):** acompanha seu ritmo médio em `GB/dia` e projeção em `TB/ano`, com campo opcional para informar o TBW nominal do fabricante.
 - **Otimizador de Longevidade 100% opt-in com reversão em 1 clique:** nada é alterado sem sua aprovação. Antes de aplicar qualquer ajuste, o estado original do Windows é salvo em `%ProgramData%\DLD_Disk\optimizer_backup.json` para desfazer com segurança.
+- **Multilíngue em tempo real:** suporte nativo a **Português (Brasil)**, **English** e **Español** (detecção automática do Windows ou troca instantânea em Configurações).
+- **Tendência de Erros de Mídia e Verificação NTFS (`/scan`):** acompanha se erros históricos NVMe estão estáveis ou crescendo ao longo dos dias, e oferece verificação rápida somente leitura (`chkdsk /scan`, sem reiniciar) direto na aba de Saúde.
 - **100% offline e zero telemetria:** nenhum dado sai do seu computador.
 
 ---
@@ -79,7 +85,7 @@ Para detalhes técnicos e reversão manual, veja [docs/OTIMIZADOR.md](docs/OTIMI
 
 ### Opção 1 — Gratuito pelo GitHub (Portátil)
 1. Baixe o arquivo `DLD-Disk-*-win-x64-portable.zip` na página de **Releases** (não exige instalar .NET manualmente).
-2. Extraia em uma pasta fixa (ex.: `C:\Programas\DLD_Disk`) e abra `DLD.Widget.exe`.
+2. Extraia em uma pasta fixa (em PCs multiusuário, prefira uma pasta protegida como `C:\Program Files\DLD_Disk` caso ative a tarefa agendada horária) e abra `DLD.Widget.exe`.
 3. Na primeira execução, clique em **Ativar** no banner do widget (ou em **Configurações → Ativar Monitoramento a cada 1h**) para autorizar a leitura SMART/NVMe.
 4. Para remover tudo de forma limpa depois, execute o script `desinstalar.ps1` incluído na pasta.
 

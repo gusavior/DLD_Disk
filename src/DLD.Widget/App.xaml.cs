@@ -22,16 +22,22 @@ public partial class App : System.Windows.Application
     private readonly HelperLauncher _helperLauncher = new();
     private readonly NotificationService _notificationService = new();
     private readonly WidgetViewModel _widgetViewModel = new();
+    private readonly object _watcherLock = new();
 
     private UserSettings _settings = new();
     private LiveMetricsProvider? _liveMetrics;
     private DispatcherTimer? _usageTimer;
     private DispatcherTimer? _spaceTimer;
+    private DispatcherTimer? _opacitySaveTimer;
     private FileSystemWatcher? _snapshotWatcher;
     private Forms.NotifyIcon? _trayIcon;
     private Forms.ToolStripMenuItem? _clickThroughMenuItem;
     private WidgetWindow? _widgetWindow;
     private MainWindow? _mainWindow;
+    private DateTime _lastWatcherReload = DateTime.MinValue;
+    private AppThemeMode? _appliedThemeMode;
+
+    public event EventHandler? SnapshotUpdated;
 
     public SettingsService SettingsService => _settingsService;
     public HelperLauncher HelperLauncher => _helperLauncher;
@@ -50,6 +56,7 @@ public partial class App : System.Windows.Application
         }
 
         _settings = _settingsService.Load();
+        LocalizationProxy.Instance.Language = _settings.Language;
         ApplyTheme(_settings.Theme);
         _widgetViewModel.CardOpacity = _settings.Opacity;
 
@@ -65,6 +72,7 @@ public partial class App : System.Windows.Application
     {
         _usageTimer?.Stop();
         _spaceTimer?.Stop();
+        _opacitySaveTimer?.Stop();
         _snapshotWatcher?.Dispose();
         _liveMetrics?.Dispose();
 
@@ -80,6 +88,12 @@ public partial class App : System.Windows.Application
 
     public void ApplyTheme(AppThemeMode mode)
     {
+        if (_appliedThemeMode == mode && Resources.MergedDictionaries.Count > 0)
+        {
+            return;
+        }
+
+        _appliedThemeMode = mode;
         bool useDark = mode switch
         {
             AppThemeMode.Dark => true,
@@ -92,18 +106,52 @@ public partial class App : System.Windows.Application
         Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri(uri, UriKind.Relative) });
     }
 
+    public void UpdateOpacityLive(double normalizedOpacity)
+    {
+        double clamped = Math.Clamp(normalizedOpacity, 0.4, 1.0);
+        _settings = _settings with { Opacity = clamped };
+        _widgetViewModel.CardOpacity = clamped;
+
+        if (_opacitySaveTimer is null)
+        {
+            _opacitySaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            _opacitySaveTimer.Tick += (_, _) =>
+            {
+                _opacitySaveTimer.Stop();
+                TrySaveSettingsSafe(_settings);
+            };
+        }
+
+        _opacitySaveTimer.Stop();
+        _opacitySaveTimer.Start();
+    }
+
     public void UpdateSettings(UserSettings updated)
     {
+        bool languageChanged = _settings.Language != updated.Language;
+        bool thresholdChanged = _settings.LowFreeSpaceWarningPercent != updated.LowFreeSpaceWarningPercent;
+        bool themeChanged = _settings.Theme != updated.Theme;
+
         _settings = updated;
-        try
+        TrySaveSettingsSafe(updated);
+
+        if (themeChanged)
         {
-            _settingsService.Save(updated);
+            ApplyTheme(updated.Theme);
         }
-        catch
+
+        if (languageChanged)
         {
-            // Keep widget alive even if C: enters Read-Only mode
+            LocalizationProxy.Instance.Language = updated.Language;
+            RebuildTrayMenu();
         }
-        ApplyTheme(updated.Theme);
+
+        if (languageChanged || thresholdChanged)
+        {
+            _widgetViewModel.RefreshLocalization(updated.LowFreeSpaceWarningPercent);
+            SnapshotUpdated?.Invoke(this, EventArgs.Empty);
+        }
+
         _widgetViewModel.CardOpacity = updated.Opacity;
         _widgetWindow?.ApplyWindowBehavior(updated);
         if (_clickThroughMenuItem is not null)
@@ -120,7 +168,7 @@ public partial class App : System.Windows.Application
         }
 
         _widgetViewModel.IsScanning = true;
-        _widgetViewModel.StatusFooterText = "Lendo SMART...";
+        _widgetViewModel.RefreshFooterText();
         try
         {
             var result = await _helperLauncher.RunElevatedAsync("--scan-health");
@@ -128,20 +176,18 @@ public partial class App : System.Windows.Application
             {
                 ReloadHealthSnapshot(notifyAlerts: true);
             }
-            else if (result.Status == HelperRunStatus.CancelledByUser)
+            else if (result.Status == HelperRunStatus.Failed)
             {
-                _widgetViewModel.StatusFooterText = _widgetViewModel.LastSmartScanUtc.HasValue
-                    ? $"SMART: {_widgetViewModel.LastSmartScanUtc.Value.ToLocalTime():HH:mm}"
-                    : "SMART pendente";
-            }
-            else
-            {
-                _widgetViewModel.StatusFooterText = "Erro SMART";
+                _widgetViewModel.StatusFooterText = LocalizationProxy.Instance["WidgetSmartError"];
             }
         }
         finally
         {
             _widgetViewModel.IsScanning = false;
+            if (_widgetViewModel.StatusFooterText != LocalizationProxy.Instance["WidgetSmartError"])
+            {
+                _widgetViewModel.RefreshFooterText();
+            }
         }
     }
 
@@ -149,19 +195,52 @@ public partial class App : System.Windows.Application
     {
         EnsureSnapshotWatcherAttached();
         var snapshot = JsonAtomicStore.TryRead<HealthSnapshotFile>(RuntimeEnvironmentInfo.GetHealthSnapshotPath());
-        if (snapshot is not null)
+        if (snapshot is null)
+        {
+            return;
+        }
+
+        if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
+        {
+            return;
+        }
+
+        try
         {
             Dispatcher.Invoke(() =>
             {
-                _widgetViewModel.ApplyHealthSnapshot(snapshot);
+                _widgetViewModel.ApplyHealthSnapshot(snapshot, lowFreeSpaceThreshold: _settings.LowFreeSpaceWarningPercent);
+                SnapshotUpdated?.Invoke(this, EventArgs.Empty);
+
                 if (notifyAlerts)
                 {
-                    foreach (var d in snapshot.Disks)
+                    foreach (var d in _widgetViewModel.Disks)
                     {
-                        _notificationService.NotifyNewAlerts(d.DiskId, d.FriendlyName, d.Alerts, _settings.MutedDiskIds);
+                        _notificationService.NotifyNewAlerts(
+                            d.DiskId,
+                            d.DisplayName,
+                            d.Snapshot.Alerts,
+                            _settings.MutedDiskIds,
+                            _settings.Language);
                     }
                 }
             });
+        }
+        catch (TaskCanceledException)
+        {
+            // App is shutting down
+        }
+    }
+
+    private void TrySaveSettingsSafe(UserSettings settings)
+    {
+        try
+        {
+            _settingsService.Save(settings);
+        }
+        catch
+        {
+            // Keep widget alive even if C: enters Read-Only mode
         }
     }
 
@@ -216,18 +295,28 @@ public partial class App : System.Windows.Application
 
         _trayIcon = new Forms.NotifyIcon
         {
-            Text = "DLD Disk — Monitor de Saúde de Discos",
+            Text = LocalizationProxy.Instance["TrayTooltip"],
             Icon = icon ?? SystemIcons.Application,
             Visible = true
         };
 
+        RebuildTrayMenu();
+        _trayIcon.DoubleClick += (_, _) => ToggleWidgetVisibility();
+    }
+
+    private void RebuildTrayMenu()
+    {
+        if (_trayIcon is null) return;
+        var loc = LocalizationProxy.Instance;
+        _trayIcon.Text = loc["TrayTooltip"];
+
         var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("Mostrar / Ocultar Widget", null, (_, _) => ToggleWidgetVisibility());
-        menu.Items.Add("Atualizar Saúde SMART Agora", null, (_, _) => _ = TriggerSmartScanAsync());
-        menu.Items.Add("Detalhes e Otimizador...", null, (_, _) => OpenMainWindow(null));
+        menu.Items.Add(loc["TrayShowHide"], null, (_, _) => ToggleWidgetVisibility());
+        menu.Items.Add(loc["TrayRefreshSmart"], null, (_, _) => _ = TriggerSmartScanAsync());
+        menu.Items.Add(loc["TrayOpenDetails"], null, (_, _) => OpenMainWindow(null));
         menu.Items.Add(new Forms.ToolStripSeparator());
 
-        _clickThroughMenuItem = new Forms.ToolStripMenuItem("Modo Clique-Através")
+        _clickThroughMenuItem = new Forms.ToolStripMenuItem(loc["TrayClickThrough"])
         {
             CheckOnClick = true,
             Checked = _settings.ClickThrough
@@ -239,10 +328,11 @@ public partial class App : System.Windows.Application
         menu.Items.Add(_clickThroughMenuItem);
 
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Sair do DLD Disk", null, (_, _) => Shutdown());
+        menu.Items.Add(loc["TrayExit"], null, (_, _) => Shutdown());
 
+        var oldMenu = _trayIcon.ContextMenuStrip;
         _trayIcon.ContextMenuStrip = menu;
-        _trayIcon.DoubleClick += (_, _) => ToggleWidgetVisibility();
+        oldMenu?.Dispose();
     }
 
     private void ToggleWidgetVisibility()
@@ -264,14 +354,24 @@ public partial class App : System.Windows.Application
         var snapshot = JsonAtomicStore.TryRead<HealthSnapshotFile>(RuntimeEnvironmentInfo.GetHealthSnapshotPath());
         if (snapshot is not null)
         {
-            _widgetViewModel.ApplyHealthSnapshot(snapshot);
+            _widgetViewModel.ApplyHealthSnapshot(snapshot, lowFreeSpaceThreshold: _settings.LowFreeSpaceWarningPercent);
+            SnapshotUpdated?.Invoke(this, EventArgs.Empty);
         }
         else
         {
             Task.Run(() =>
             {
                 var basic = LiveMetricsProvider.EnumerateBasicDisksWithoutElevation(_settings.LowFreeSpaceWarningPercent);
-                Dispatcher.Invoke(() => _widgetViewModel.ApplyHealthSnapshot(null, basic));
+                if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
+                try
+                {
+                    Dispatcher.Invoke(() =>
+                    {
+                        _widgetViewModel.ApplyHealthSnapshot(null, basic, _settings.LowFreeSpaceWarningPercent);
+                        SnapshotUpdated?.Invoke(this, EventArgs.Empty);
+                    });
+                }
+                catch (TaskCanceledException) { }
             });
         }
     }
@@ -291,7 +391,7 @@ public partial class App : System.Windows.Application
         _spaceTimer.Tick += async (_, _) =>
         {
             var spaces = await Task.Run(LiveMetricsProvider.QueryDiskFreeSpaceByPhysicalIndex);
-            _widgetViewModel.UpdateLiveFreeSpace(spaces);
+            _widgetViewModel.UpdateLiveFreeSpace(spaces, _settings.LowFreeSpaceWarningPercent);
             EnsureSnapshotWatcherAttached();
         };
         _spaceTimer.Start();
@@ -330,14 +430,17 @@ public partial class App : System.Windows.Application
         }
     }
 
-    private DateTime _lastWatcherReload = DateTime.MinValue;
     private void ScheduleDebouncedSnapshotReload()
     {
-        if ((DateTime.UtcNow - _lastWatcherReload).TotalMilliseconds < 800)
+        lock (_watcherLock)
         {
-            return;
+            if ((DateTime.UtcNow - _lastWatcherReload).TotalMilliseconds < 800)
+            {
+                return;
+            }
+            _lastWatcherReload = DateTime.UtcNow;
         }
-        _lastWatcherReload = DateTime.UtcNow;
+
         Task.Delay(250).ContinueWith(_ => ReloadHealthSnapshot(notifyAlerts: true));
     }
 }

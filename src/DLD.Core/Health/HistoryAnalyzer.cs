@@ -1,4 +1,5 @@
 using System.Globalization;
+using DLD.Core.Localization;
 using DLD.Core.Models;
 
 namespace DLD.Core.Health;
@@ -34,8 +35,12 @@ public static class HistoryAnalyzer
 
     public static LifespanEstimate Analyze(
         IReadOnlyList<HealthHistoryEntry> entriesForDisk,
-        double? userRatedTbw = null)
+        double? userRatedTbw = null,
+        AppLanguage language = AppLanguage.PtBr)
     {
+        AppLanguage lang = DldStrings.ResolveEffective(language);
+        var culture = DldStrings.GetCulture(lang);
+
         if (entriesForDisk.Count < 2)
         {
             return new LifespanEstimate(
@@ -44,7 +49,7 @@ public static class HistoryAnalyzer
                 null,
                 null,
                 null,
-                "Coletando histórico inicial (mínimo de 7 dias para estimar ritmo de gravação).");
+                DldStrings.Get("HistoryCollectingInitial", lang));
         }
 
         var ordered = entriesForDisk
@@ -64,7 +69,7 @@ public static class HistoryAnalyzer
                 null,
                 null,
                 null,
-                $"Coletando histórico ({Math.Max(0, wholeDays)} de {MinimumDaysRequired} dias necessários).");
+                DldStrings.Format("HistoryCollectingDays", lang, Math.Max(0, wholeDays), MinimumDaysRequired));
         }
 
         double? avgGbPerDay = null;
@@ -80,7 +85,7 @@ public static class HistoryAnalyzer
                     null,
                     null,
                     null,
-                    "Contador de gravação reiniciado ou inconsistente no período — aguardando novos dados.");
+                    DldStrings.Get("HistoryCounterReset", lang));
             }
 
             double deltaBytes = last.DataUnitsWrittenBytes.Value - first.DataUnitsWrittenBytes.Value;
@@ -89,7 +94,6 @@ public static class HistoryAnalyzer
         }
 
         double? estimatedYears = null;
-        var ptBr = CultureInfo.GetCultureInfo("pt-BR");
 
         if (first.PercentageUsed.HasValue &&
             last.PercentageUsed.HasValue &&
@@ -120,16 +124,16 @@ public static class HistoryAnalyzer
                 null,
                 null,
                 null,
-                "Este disco não informa volume gravado (TBW) via SMART para estimar ritmo diário.");
+                DldStrings.Get("HistoryNoTbw", lang));
         }
 
         string ratePart = avgGbPerDay.HasValue
-            ? $"Ritmo atual: {avgGbPerDay.Value.ToString("0.0", ptBr)} GB/dia ({projectedTbPerYear!.Value.ToString("0.0", ptBr)} TB/ano)"
-            : "Ritmo baseado na variação de desgaste";
+            ? DldStrings.Format("HistoryRateSummary", lang, avgGbPerDay.Value.ToString("0.0", culture), projectedTbPerYear!.Value.ToString("0.0", culture))
+            : DldStrings.Get("HistoryWearSummary", lang);
 
         string tailPart = estimatedYears.HasValue
-            ? $" — estimativa orientativa restante: ~{estimatedYears.Value.ToString("0.0", ptBr)} ano(s)."
-            : " — desgaste estável no período.";
+            ? DldStrings.Format("HistoryRemainingYears", lang, estimatedYears.Value.ToString("0.0", culture))
+            : DldStrings.Get("HistoryStableWear", lang);
 
         return new LifespanEstimate(
             true,
@@ -138,5 +142,74 @@ public static class HistoryAnalyzer
             projectedTbPerYear,
             estimatedYears,
             ratePart + tailPart);
+    }
+
+    public static MediaErrorTrend AnalyzeMediaErrorTrend(
+        IReadOnlyList<HealthHistoryEntry> entriesForDisk,
+        AppLanguage language = AppLanguage.PtBr,
+        ulong? currentLiveMediaErrors = null)
+    {
+        AppLanguage lang = DldStrings.ResolveEffective(language);
+        var withErrors = entriesForDisk
+            .Where(e => e.MediaErrors.HasValue)
+            .OrderBy(e => e.CapturedAtUtc)
+            .ToArray();
+
+        if (withErrors.Length == 0)
+        {
+            if (currentLiveMediaErrors is null)
+            {
+                return new MediaErrorTrend(MediaErrorTrendKind.NotApplicable, 0, 0, 0, string.Empty);
+            }
+
+            if (currentLiveMediaErrors.Value == 0)
+            {
+                return new MediaErrorTrend(MediaErrorTrendKind.Zero, 0, 0, 0, DldStrings.Get("MediaTrendZero", lang));
+            }
+
+            return new MediaErrorTrend(
+                MediaErrorTrendKind.Initial,
+                currentLiveMediaErrors.Value,
+                0,
+                0,
+                DldStrings.Format("MediaTrendInitial", lang, currentLiveMediaErrors.Value));
+        }
+
+        ulong firstVal = withErrors[0].MediaErrors!.Value;
+        ulong lastVal = currentLiveMediaErrors ?? withErrors[^1].MediaErrors!.Value;
+
+        if (lastVal == 0 && firstVal == 0)
+        {
+            return new MediaErrorTrend(MediaErrorTrendKind.Zero, 0, 0, 0, DldStrings.Get("MediaTrendZero", lang));
+        }
+
+        if (withErrors.Length < 2 && (!currentLiveMediaErrors.HasValue || currentLiveMediaErrors.Value == firstVal))
+        {
+            return new MediaErrorTrend(
+                MediaErrorTrendKind.Initial,
+                lastVal,
+                0,
+                0,
+                DldStrings.Format("MediaTrendInitial", lang, lastVal));
+        }
+
+        int days = Math.Max(1, (int)Math.Ceiling((withErrors[^1].CapturedAtUtc - withErrors[0].CapturedAtUtc).TotalDays));
+        if (lastVal > firstVal)
+        {
+            ulong delta = lastVal - firstVal;
+            return new MediaErrorTrend(
+                MediaErrorTrendKind.Increasing,
+                lastVal,
+                delta,
+                days,
+                DldStrings.Format("MediaTrendIncreasing", lang, delta, days, lastVal));
+        }
+
+        return new MediaErrorTrend(
+            MediaErrorTrendKind.Stable,
+            lastVal,
+            0,
+            days,
+            DldStrings.Format("MediaTrendStable", lang, lastVal, days));
     }
 }

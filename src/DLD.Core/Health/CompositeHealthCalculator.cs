@@ -1,3 +1,4 @@
+using DLD.Core.Localization;
 using DLD.Core.Models;
 
 namespace DLD.Core.Health;
@@ -9,8 +10,10 @@ public static class CompositeHealthCalculator
         DiskMediaKind mediaKind,
         bool isWindowsReadOnly,
         double? freeSpacePercent,
-        int lowFreeSpaceThresholdPercent = 15)
+        int lowFreeSpaceThresholdPercent = 15,
+        AppLanguage language = AppLanguage.PtBr)
     {
+        AppLanguage lang = DldStrings.ResolveEffective(language);
         var alerts = new List<DiskAlert>();
         var breakdownParts = new List<string>();
         int? compositeHealth = null;
@@ -20,21 +23,21 @@ public static class CompositeHealthCalculator
 
         if (smart.Source == HealthSource.NvmeDirect)
         {
-            compositeHealth = EvaluateNvme(smart, alerts, breakdownParts);
+            compositeHealth = EvaluateNvme(smart, alerts, breakdownParts, lang);
         }
         else if (smart.Source == HealthSource.SataDirect)
         {
-            compositeHealth = EvaluateSata(smart, mediaKind, alerts, breakdownParts);
+            compositeHealth = EvaluateSata(smart, mediaKind, alerts, breakdownParts, lang);
         }
         else if (smart.Source == HealthSource.WindowsWmiPartial)
         {
-            breakdownParts.Add("Leitura parcial via Windows — blocos reserva não verificados (Saúde N/D)");
+            breakdownParts.Add(DldStrings.Get("BreakdownWmiPartial", lang));
         }
         else
         {
             breakdownParts.Add(string.IsNullOrWhiteSpace(smart.UnavailableReason)
-                ? "SMART indisponível (Saúde N/D)"
-                : $"{smart.UnavailableReason} (Saúde N/D)");
+                ? DldStrings.Get("BreakdownUnavailable", lang)
+                : $"{smart.UnavailableReason}");
         }
 
         if (effectiveReadOnly)
@@ -45,14 +48,14 @@ public static class CompositeHealthCalculator
                 alerts.Insert(0, new DiskAlert(
                     "DISK_READ_ONLY",
                     AlertSeverity.Critical,
-                    "Disco em modo somente leitura (Read-Only)",
-                    "Disco em modo somente leitura (Read-Only). Faça backup imediatamente."));
+                    DldStrings.Get("AlertReadOnlyTitle", lang),
+                    DldStrings.Get("AlertReadOnlyMsg", lang)));
             }
-            breakdownParts.Add("Modo Read-Only ativo → teto 0%");
+            breakdownParts.Add(DldStrings.Get("BreakdownReadOnlyCap", lang));
         }
 
-        EvaluateTemperature(smart, mediaKind, alerts);
-        EvaluateFreeSpace(mediaKind, freeSpacePercent, lowFreeSpaceThresholdPercent, alerts);
+        EvaluateTemperature(smart, mediaKind, alerts, lang);
+        EvaluateFreeSpace(mediaKind, freeSpacePercent, lowFreeSpaceThresholdPercent, alerts, lang);
 
         var orderedAlerts = alerts
             .OrderByDescending(a => a.Severity)
@@ -64,11 +67,11 @@ public static class CompositeHealthCalculator
             string.Join(" | ", breakdownParts));
     }
 
-    private static int EvaluateNvme(SmartHealthData smart, List<DiskAlert> alerts, List<string> breakdown)
+    private static int EvaluateNvme(SmartHealthData smart, List<DiskAlert> alerts, List<string> breakdown, AppLanguage lang)
     {
         int percentageUsed = smart.PercentageUsed ?? 0;
         int wearScore = Math.Clamp(100 - percentageUsed, 0, 100);
-        breakdown.Add($"Desgaste NVMe: {wearScore}% (usado {percentageUsed}%)");
+        breakdown.Add(DldStrings.Format("BreakdownNvmeWear", lang, wearScore, percentageUsed));
 
         int spare = Math.Clamp(smart.AvailableSpare ?? 100, 0, 100);
         int threshold = Math.Clamp(smart.AvailableSpareThreshold ?? 10, 0, 100);
@@ -88,7 +91,7 @@ public static class CompositeHealthCalculator
             spareScore = Math.Clamp((int)Math.Round(normalized, MidpointRounding.AwayFromZero), 0, 100);
         }
 
-        breakdown.Add($"Blocos reserva (Available Spare): {spare}% (limiar {threshold}%, score {spareScore}%)");
+        breakdown.Add(DldStrings.Format("BreakdownNvmeSpare", lang, spare, threshold, spareScore));
 
         ulong mediaErrors = smart.MediaErrors ?? 0;
         int mediaPenalty = mediaErrors switch
@@ -100,16 +103,15 @@ public static class CompositeHealthCalculator
         };
         if (mediaPenalty > 0)
         {
-            breakdown.Add($"Erros de mídia ({mediaErrors}): -{mediaPenalty}%");
+            breakdown.Add(DldStrings.Format("BreakdownNvmeMediaErrors", lang, mediaErrors, mediaPenalty));
             alerts.Add(new DiskAlert(
                 "NVME_MEDIA_ERRORS",
                 mediaErrors > 10 ? AlertSeverity.Critical : AlertSeverity.Warning,
-                "Erros de mídia NVMe detectados",
-                $"A controladora registrou {mediaErrors} erro(s) de mídia/integridade de dados."));
+                DldStrings.Get("AlertNvmeMediaTitle", lang),
+                DldStrings.Format("AlertNvmeMediaMsg", lang, mediaErrors)));
         }
 
         int health = Math.Clamp(Math.Min(wearScore, spareScore) - mediaPenalty, 0, 100);
-
         bool hasValidThreshold = threshold is > 0 and < 100;
 
         if ((smart.CriticalWarning & 0x01) != 0 || (hasValidThreshold && spare <= threshold))
@@ -118,24 +120,24 @@ public static class CompositeHealthCalculator
             alerts.Add(new DiskAlert(
                 "NVME_SPARE_CRITICAL",
                 AlertSeverity.Critical,
-                "Blocos reserva no limite",
-                $"Blocos reserva no limite ({spare}% / limiar {threshold}%) — risco iminente de travamento em Read-Only."));
+                DldStrings.Get("AlertNvmeSpareCritTitle", lang),
+                DldStrings.Format("AlertNvmeSpareCritMsg", lang, spare, threshold)));
         }
         else if (hasValidThreshold && spare < threshold + 15)
         {
             alerts.Add(new DiskAlert(
                 "NVME_SPARE_LOW",
                 AlertSeverity.Warning,
-                "Blocos reserva em queda",
-                $"Blocos reserva em queda ({spare}%). Acompanhe de perto e mantenha backup em dia."));
+                DldStrings.Get("AlertNvmeSpareLowTitle", lang),
+                DldStrings.Format("AlertNvmeSpareLowMsg", lang, spare)));
         }
         else if (spareScore < 50)
         {
             alerts.Add(new DiskAlert(
                 "NVME_SPARE_LOW",
                 AlertSeverity.Warning,
-                "Blocos reserva reduzidos",
-                $"Blocos reserva em {spare}% (limiar {threshold}%). Acompanhe de perto e mantenha backup em dia."));
+                DldStrings.Get("AlertNvmeSpareReducedTitle", lang),
+                DldStrings.Format("AlertNvmeSpareReducedMsg", lang, spare, threshold)));
         }
 
         if ((smart.CriticalWarning & 0x04) != 0)
@@ -144,8 +146,8 @@ public static class CompositeHealthCalculator
             alerts.Add(new DiskAlert(
                 "NVME_RELIABILITY_DEGRADED",
                 AlertSeverity.Critical,
-                "Confiabilidade degradada",
-                "Degradação severa de confiabilidade reportada pela controladora NVMe."));
+                DldStrings.Get("AlertNvmeReliabilityTitle", lang),
+                DldStrings.Get("AlertNvmeReliabilityMsg", lang)));
         }
 
         if ((smart.CriticalWarning & 0x10) != 0)
@@ -153,22 +155,22 @@ public static class CompositeHealthCalculator
             alerts.Add(new DiskAlert(
                 "NVME_VOLATILE_BACKUP_FAILED",
                 AlertSeverity.Warning,
-                "Falha no backup de memória volátil",
-                "O subsistema NVMe reportou falha no mecanismo de backup de memória volátil."));
+                DldStrings.Get("AlertNvmeVolatileTitle", lang),
+                DldStrings.Get("AlertNvmeVolatileMsg", lang)));
         }
 
         return Math.Clamp(health, 0, 100);
     }
 
-    private static int EvaluateSata(SmartHealthData smart, DiskMediaKind mediaKind, List<DiskAlert> alerts, List<string> breakdown)
+    private static int EvaluateSata(SmartHealthData smart, DiskMediaKind mediaKind, List<DiskAlert> alerts, List<string> breakdown, AppLanguage lang)
     {
         int baseScore = mediaKind == DiskMediaKind.Ssd && smart.SataLifeRemaining.HasValue
             ? Math.Clamp(smart.SataLifeRemaining.Value, 0, 100)
             : 100;
 
         breakdown.Add(mediaKind == DiskMediaKind.Ssd && smart.SataLifeRemaining.HasValue
-            ? $"Vida útil SSD SATA: {baseScore}%"
-            : "Base SATA/HDD: 100%");
+            ? DldStrings.Format("BreakdownSataLife", lang, baseScore)
+            : DldStrings.Get("BreakdownSataBase", lang));
 
         int cap = 100;
         int penalty = 0;
@@ -179,12 +181,12 @@ public static class CompositeHealthCalculator
             cap = Math.Min(cap, 30);
             int p = (int)Math.Min(70UL, uncorrectable * 20UL);
             penalty += p;
-            breakdown.Add($"Setores incorrigíveis ({uncorrectable}): -{p}% (teto 30%)");
+            breakdown.Add(DldStrings.Format("BreakdownSataUncorr", lang, uncorrectable, p));
             alerts.Add(new DiskAlert(
                 "SATA_UNCORRECTABLE_SECTORS",
                 AlertSeverity.Critical,
-                "Setores incorrigíveis detectados",
-                $"{uncorrectable} setor(es) incorrigível(is) detectado(s). Faça backup dos seus dados."));
+                DldStrings.Get("AlertSataUncorrTitle", lang),
+                DldStrings.Format("AlertSataUncorrMsg", lang, uncorrectable)));
         }
 
         ulong pending = smart.PendingSectors ?? 0;
@@ -193,12 +195,12 @@ public static class CompositeHealthCalculator
             cap = Math.Min(cap, 45);
             int p = (int)Math.Min(60UL, pending * 15UL);
             penalty += p;
-            breakdown.Add($"Setores pendentes ({pending}): -{p}% (teto 45%)");
+            breakdown.Add(DldStrings.Format("BreakdownSataPending", lang, pending, p));
             alerts.Add(new DiskAlert(
                 "SATA_PENDING_SECTORS",
                 AlertSeverity.Critical,
-                "Setores pendentes de realocação",
-                $"{pending} setor(es) pendente(s) aguardando realocação."));
+                DldStrings.Get("AlertSataPendingTitle", lang),
+                DldStrings.Format("AlertSataPendingMsg", lang, pending)));
         }
 
         ulong reallocated = smart.ReallocatedSectors ?? 0;
@@ -212,18 +214,18 @@ public static class CompositeHealthCalculator
                 _ => 70
             };
             penalty += p;
-            breakdown.Add($"Setores realocados ({reallocated}): -{p}%");
+            breakdown.Add(DldStrings.Format("BreakdownSataRealloc", lang, reallocated, p));
             alerts.Add(new DiskAlert(
                 "SATA_REALLOCATED_SECTORS",
                 reallocated > 20 ? AlertSeverity.Critical : AlertSeverity.Warning,
-                "Setores realocados detectados",
-                $"{reallocated} setor(es) já foram realocados pela controladora."));
+                DldStrings.Get("AlertSataReallocTitle", lang),
+                DldStrings.Format("AlertSataReallocMsg", lang, reallocated)));
         }
 
         return Math.Clamp(Math.Min(baseScore, cap) - penalty, 0, 100);
     }
 
-    private static void EvaluateTemperature(SmartHealthData smart, DiskMediaKind mediaKind, List<DiskAlert> alerts)
+    private static void EvaluateTemperature(SmartHealthData smart, DiskMediaKind mediaKind, List<DiskAlert> alerts, AppLanguage lang)
     {
         bool nvmeTempFlag = smart.Source == HealthSource.NvmeDirect && (smart.CriticalWarning & 0x02) != 0;
         int? temp = smart.TemperatureC;
@@ -232,24 +234,24 @@ public static class CompositeHealthCalculator
 
         if (nvmeTempFlag || (temp.HasValue && temp.Value >= critLimit))
         {
-            string tempStr = temp.HasValue ? $"{temp.Value}°C" : "acima do limiar";
+            string tempStr = temp.HasValue ? $"{temp.Value}°C" : DldStrings.Get("AlertTempAboveThreshold", lang);
             alerts.Add(new DiskAlert(
                 "DISK_TEMP_CRITICAL",
                 AlertSeverity.Critical,
-                "Temperatura crítica",
-                $"Temperatura crítica detectada ({tempStr}). Verifique a ventilação ou dissipador."));
+                DldStrings.Get("AlertTempCritTitle", lang),
+                DldStrings.Format("AlertTempCritMsg", lang, tempStr)));
         }
         else if (temp.HasValue && temp.Value >= warnLimit)
         {
             alerts.Add(new DiskAlert(
                 "DISK_TEMP_HIGH",
                 AlertSeverity.Warning,
-                "Temperatura elevada",
-                $"Temperatura elevada ({temp.Value}°C). Recomenda-se melhorar o fluxo de ar."));
+                DldStrings.Get("AlertTempHighTitle", lang),
+                DldStrings.Format("AlertTempHighMsg", lang, temp.Value)));
         }
     }
 
-    private static void EvaluateFreeSpace(DiskMediaKind mediaKind, double? freeSpacePercent, int lowThreshold, List<DiskAlert> alerts)
+    private static void EvaluateFreeSpace(DiskMediaKind mediaKind, double? freeSpacePercent, int lowThreshold, List<DiskAlert> alerts, AppLanguage lang)
     {
         if (mediaKind != DiskMediaKind.Ssd || !freeSpacePercent.HasValue)
         {
@@ -258,22 +260,23 @@ public static class CompositeHealthCalculator
 
         double free = freeSpacePercent.Value;
         int clampedWarn = Math.Clamp(lowThreshold, 5, 30);
+        string freeFormatted = free.ToString("0.#", DldStrings.GetCulture(lang));
 
         if (free < 10.0)
         {
             alerts.Add(new DiskAlert(
                 "SSD_CRITICAL_FREE_SPACE",
                 AlertSeverity.Critical,
-                "Espaço livre crítico no SSD",
-                $"Espaço livre muito baixo ({free:0.#}%). Libere espaço para evitar forte amplificação de escrita."));
+                DldStrings.Get("AlertFreeCritTitle", lang),
+                DldStrings.Format("AlertFreeCritMsg", lang, freeFormatted)));
         }
         else if (free < clampedWarn)
         {
             alerts.Add(new DiskAlert(
                 "SSD_LOW_FREE_SPACE",
                 AlertSeverity.Warning,
-                "Pouco espaço livre no SSD",
-                $"Espaço livre abaixo de {clampedWarn}% ({free:0.#}%) acelera o desgaste do SSD (amplificação de escrita)."));
+                DldStrings.Get("AlertFreeLowTitle", lang),
+                DldStrings.Format("AlertFreeLowMsg", lang, clampedWarn, freeFormatted)));
         }
     }
 }

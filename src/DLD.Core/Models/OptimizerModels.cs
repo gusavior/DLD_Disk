@@ -29,7 +29,15 @@ public sealed record OptimizationBackupEntry(
 
 public sealed record OptimizerBackupFile
 {
-    public Dictionary<string, OptimizationBackupEntry> Entries { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, OptimizationBackupEntry> _entries = new(StringComparer.OrdinalIgnoreCase);
+
+    public Dictionary<string, OptimizationBackupEntry> Entries
+    {
+        get => _entries;
+        init => _entries = value is not null
+            ? new Dictionary<string, OptimizationBackupEntry>(value, StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, OptimizationBackupEntry>(StringComparer.OrdinalIgnoreCase);
+    }
 }
 
 public sealed record OptimizerStatusSnapshot(

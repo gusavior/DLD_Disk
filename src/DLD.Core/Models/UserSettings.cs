@@ -1,3 +1,5 @@
+using DLD.Core.Localization;
+
 namespace DLD.Core.Models;
 
 public enum WidgetPositionPreset
@@ -24,6 +26,10 @@ public enum AppThemeMode
 
 public sealed record UserSettings
 {
+    private List<string> _mutedDiskIds = [];
+    private Dictionary<string, double> _diskRatedTbwOverrides = new(StringComparer.OrdinalIgnoreCase);
+
+    public AppLanguage Language { get; init; } = AppLanguage.Auto;
     public WidgetPositionPreset PositionPreset { get; init; } = WidgetPositionPreset.TopRight;
     public double? CustomLeft { get; init; }
     public double? CustomTop { get; init; }
@@ -35,6 +41,18 @@ public sealed record UserSettings
     public double Opacity { get; init; } = 0.88;
     public bool StartWithWindows { get; init; }
     public int LowFreeSpaceWarningPercent { get; init; } = 15;
-    public List<string> MutedDiskIds { get; init; } = [];
-    public Dictionary<string, double> DiskRatedTbwOverrides { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public List<string> MutedDiskIds
+    {
+        get => _mutedDiskIds;
+        init => _mutedDiskIds = value ?? [];
+    }
+
+    public Dictionary<string, double> DiskRatedTbwOverrides
+    {
+        get => _diskRatedTbwOverrides;
+        init => _diskRatedTbwOverrides = value is not null
+            ? new Dictionary<string, double>(value, StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+    }
 }

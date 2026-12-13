@@ -1,4 +1,5 @@
 using System.IO;
+using DLD.Core.Localization;
 using DLD.Core.Models;
 using DLD.Core.Native;
 using DLD.Core.Storage;
@@ -22,7 +23,8 @@ public sealed class NotificationService
         string diskId,
         string diskName,
         IReadOnlyList<DiskAlert> alerts,
-        IReadOnlyCollection<string> mutedDiskIds)
+        IReadOnlyCollection<string> mutedDiskIds,
+        AppLanguage language = AppLanguage.Auto)
     {
         if (alerts.Count == 0 || mutedDiskIds.Contains(diskId, StringComparer.OrdinalIgnoreCase))
         {
@@ -42,9 +44,13 @@ public sealed class NotificationService
 
             try
             {
-                string prefix = alert.Severity == AlertSeverity.Critical ? "Alerta crítico" : "Atenção";
+                string prefix = alert.Severity == AlertSeverity.Critical
+                    ? DldStrings.Get("ToastPrefixCritical", language)
+                    : DldStrings.Get("ToastPrefixWarning", language);
+                string title = DldStrings.Format("ToastTitle", language, prefix, diskName);
+
                 new ToastContentBuilder()
-                    .AddText($"DLD Disk — {prefix} em {diskName}")
+                    .AddText(title)
                     .AddText(alert.Message)
                     .Show();
 

@@ -24,8 +24,29 @@ public sealed class TrimOptimization : IOptimizationAction
             CurrentStateText: trimActive ? "TRIM ativo (DisableDeleteNotify = 0)" : $"TRIM desativado (DisableDeleteNotify = {disableNotify})");
     }
 
-    public string CaptureCurrentState(string? targetVolume = null) =>
-        QueryDisableDeleteNotify().ToString();
+    public string CaptureCurrentState(string? targetVolume = null)
+    {
+        int notify = QueryDisableDeleteNotify();
+        string notifyStr = notify >= 0 ? notify.ToString() : "0";
+        bool? defragEnabled = QueryScheduledDefragEnabled();
+        return defragEnabled.HasValue
+            ? $"{notifyStr}|{(defragEnabled.Value ? "Enabled" : "Disabled")}"
+            : notifyStr;
+    }
+
+    public static (string DisableDeleteNotify, bool? ScheduledDefragEnabled) ParseBackupState(string originalState)
+    {
+        string trimmed = (originalState ?? string.Empty).Trim();
+        string[] parts = trimmed.Split('|', StringSplitOptions.TrimEntries);
+        string notifyVal = parts.Length > 0 && parts[0] == "1" ? "1" : "0";
+        bool? defrag = null;
+        if (parts.Length >= 2)
+        {
+            if (parts[1].Equals("Enabled", StringComparison.OrdinalIgnoreCase)) defrag = true;
+            else if (parts[1].Equals("Disabled", StringComparison.OrdinalIgnoreCase)) defrag = false;
+        }
+        return (notifyVal, defrag);
+    }
 
     public void Apply(string? targetVolume = null)
     {
@@ -40,12 +61,27 @@ public sealed class TrimOptimization : IOptimizationAction
 
     public void Revert(string originalState, string? targetVolume = null)
     {
-        string val = originalState.Trim() == "1" ? "1" : "0";
-        var (exit, output) = ProcessRunner.Run("fsutil.exe", $"behavior set DisableDeleteNotify {val}");
+        var (notifyVal, defragEnabled) = ParseBackupState(originalState);
+        var (exit, output) = ProcessRunner.Run("fsutil.exe", $"behavior set DisableDeleteNotify {notifyVal}");
         if (exit != 0)
         {
             throw new InvalidOperationException($"Falha ao restaurar TRIM: {output}");
         }
+
+        if (defragEnabled.HasValue)
+        {
+            string flag = defragEnabled.Value ? "/Enable" : "/Disable";
+            ProcessRunner.Run("schtasks.exe", $"/Change /TN \"\\Microsoft\\Windows\\Defrag\\ScheduledDefrag\" {flag}");
+        }
+    }
+
+    private static bool? QueryScheduledDefragEnabled()
+    {
+        var (exit, output) = ProcessRunner.Run("schtasks.exe", "/Query /TN \"\\Microsoft\\Windows\\Defrag\\ScheduledDefrag\" /XML");
+        if (exit != 0 || string.IsNullOrWhiteSpace(output)) return null;
+        if (output.Contains("<Enabled>false</Enabled>", StringComparison.OrdinalIgnoreCase)) return false;
+        if (output.Contains("<Enabled>true</Enabled>", StringComparison.OrdinalIgnoreCase)) return true;
+        return null;
     }
 
     private static int QueryDisableDeleteNotify()

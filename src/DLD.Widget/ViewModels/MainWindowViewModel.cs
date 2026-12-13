@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.Globalization;
 using DLD.Core.Health;
+using DLD.Core.Localization;
 using DLD.Core.Models;
 using DLD.Core.Native;
 using DLD.Core.Storage;
@@ -42,77 +42,130 @@ public sealed class MutedDiskOption : ObservableObject
 public sealed class OptimizationCardViewModel : ObservableObject
 {
     public OptimizationItemStatus Model { get; }
-    public string Title => Model.Title;
-    public string Description => Model.Description;
-    public string TradeOffText => $"Efeito colateral: {Model.TradeOff}";
+
+    public string Title => Model.Id switch
+    {
+        OptimizationId.Trim => LocalizationProxy.Instance["OptTrimTitle"],
+        OptimizationId.Hibernation => LocalizationProxy.Instance["OptHibTitle"],
+        OptimizationId.NtfsLastAccess => LocalizationProxy.Instance["OptLastAccessTitle"],
+        OptimizationId.SearchIndexing => string.IsNullOrWhiteSpace(Model.TargetVolume)
+            ? LocalizationProxy.Instance["OptIndexTitleNoVol"]
+            : LocalizationProxy.Instance.Format("OptIndexTitleVol", Model.TargetVolume),
+        OptimizationId.SysMain => LocalizationProxy.Instance["OptSysMainTitle"],
+        _ => Model.Title
+    };
+
+    public string Description => Model.Id switch
+    {
+        OptimizationId.Trim => LocalizationProxy.Instance["OptTrimDesc"],
+        OptimizationId.Hibernation => LocalizationProxy.Instance["OptHibDesc"],
+        OptimizationId.NtfsLastAccess => LocalizationProxy.Instance["OptLastAccessDesc"],
+        OptimizationId.SearchIndexing => string.IsNullOrWhiteSpace(Model.TargetVolume)
+            ? LocalizationProxy.Instance["OptIndexDescNoVol"]
+            : LocalizationProxy.Instance.Format("OptIndexDescVol", Model.TargetVolume),
+        OptimizationId.SysMain => LocalizationProxy.Instance["OptSysMainDesc"],
+        _ => Model.Description
+    };
+
+    public string TradeOffText
+    {
+        get
+        {
+            string raw = Model.Id switch
+            {
+                OptimizationId.Trim => LocalizationProxy.Instance["OptTrimTradeOff"],
+                OptimizationId.Hibernation => LocalizationProxy.Instance["OptHibTradeOff"],
+                OptimizationId.NtfsLastAccess => LocalizationProxy.Instance["OptLastAccessTradeOff"],
+                OptimizationId.SearchIndexing => string.IsNullOrWhiteSpace(Model.TargetVolume)
+                    ? LocalizationProxy.Instance["OptIndexTradeOffNoVol"]
+                    : LocalizationProxy.Instance.Format("OptIndexTradeOffVol", Model.TargetVolume),
+                OptimizationId.SysMain => LocalizationProxy.Instance["OptSysMainTradeOff"],
+                _ => Model.TradeOff
+            };
+            return LocalizationProxy.Instance.Format("OptTradeOffPrefix", raw);
+        }
+    }
+
     public string CurrentStateText => Model.CurrentStateText;
     public bool CanApply => Model.IsApplicable && !Model.IsApplied;
     public bool CanRevert => Model.CanRevert;
-    public string StatusBadge => Model.IsApplied ? "Aplicado" : Model.IsApplicable ? "Disponível" : "Indisponível";
+    public string StatusBadge => Model.IsApplied
+        ? LocalizationProxy.Instance["OptStatusApplied"]
+        : Model.IsApplicable
+            ? LocalizationProxy.Instance["OptStatusAvailable"]
+            : LocalizationProxy.Instance["OptStatusUnavailable"];
 
     public OptimizationCardViewModel(OptimizationItemStatus model) => Model = model;
+
+    public void RefreshLocalization()
+    {
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(Description));
+        OnPropertyChanged(nameof(TradeOffText));
+        OnPropertyChanged(nameof(StatusBadge));
+    }
 }
 
-public sealed class MainWindowViewModel : ObservableObject
+public sealed class VolumeCheckButtonItem
+{
+    public string Volume { get; }
+    public string ButtonLabel => LocalizationProxy.Instance.Format("VolumeIntegrityBtn", Volume);
+    public VolumeCheckButtonItem(string volume) => Volume = volume;
+}
+
+public sealed class MainWindowViewModel : ObservableObject, IDisposable
 {
     private readonly App _app;
     private DiskCardViewModel? _selectedDisk;
     private string _ratedTbwInput = string.Empty;
     private string _historySummaryText = string.Empty;
+    private string _mediaErrorTrendText = string.Empty;
+    private bool _hasMediaErrorTrend;
+    private bool _isMediaErrorTrendIncreasing;
+    private string _volumeScanFeedback = string.Empty;
     private string _optimizerFeedback = string.Empty;
     private bool _isBusy;
     private bool _isScheduleInstalled;
-    private string _scheduleStatusText = "Verificando...";
+    private string _scheduleStatusText = string.Empty;
 
     public MainWindowViewModel(App app, string? initialDiskId = null)
     {
         _app = app;
-
-        PositionPresets =
-        [
-            new(WidgetPositionPreset.TopRight, "Superior Direito (Padrão)"),
-            new(WidgetPositionPreset.TopLeft, "Superior Esquerdo"),
-            new(WidgetPositionPreset.BottomRight, "Inferior Direito"),
-            new(WidgetPositionPreset.BottomLeft, "Inferior Esquerdo"),
-            new(WidgetPositionPreset.Custom, "Posição Personalizada (Arrastada)")
-        ];
-
-        ThemeOptions =
-        [
-            new(AppThemeMode.Dark, "Escuro"),
-            new(AppThemeMode.Light, "Claro"),
-            new(AppThemeMode.FollowWindows, "Seguir tema do Windows")
-        ];
-
-        LayerOptions =
-        [
-            new(WidgetLayerMode.DesktopBottom, "Fixar na área de trabalho (atrás das janelas)"),
-            new(WidgetLayerMode.AlwaysOnTop, "Sempre no topo")
-        ];
-
         Monitors = WindowPositioner.GetAvailableMonitors();
 
+        RebuildLocalizedOptions();
         SyncMutedDiskOptions();
         SelectDisk(initialDiskId);
+
+        _app.SnapshotUpdated += OnAppSnapshotUpdated;
+        LocalizationProxy.Instance.LanguageChanged += OnLanguageChanged;
+
+        ScheduleStatusText = LocalizationProxy.Instance["ScheduleChecking"];
         _ = RefreshScheduleStatusAsync();
         _ = RefreshOptimizerStatusAsync();
     }
 
+    public void Dispose()
+    {
+        _app.SnapshotUpdated -= OnAppSnapshotUpdated;
+        LocalizationProxy.Instance.LanguageChanged -= OnLanguageChanged;
+    }
+
     public WidgetViewModel Widget => _app.WidgetViewModel;
-    public IReadOnlyList<NamedOption<WidgetPositionPreset>> PositionPresets { get; }
-    public IReadOnlyList<NamedOption<AppThemeMode>> ThemeOptions { get; }
-    public IReadOnlyList<NamedOption<WidgetLayerMode>> LayerOptions { get; }
+    public ObservableCollection<NamedOption<AppLanguage>> LanguageOptions { get; } = [];
+    public ObservableCollection<NamedOption<WidgetPositionPreset>> PositionPresets { get; } = [];
+    public ObservableCollection<NamedOption<AppThemeMode>> ThemeOptions { get; } = [];
+    public ObservableCollection<NamedOption<WidgetLayerMode>> LayerOptions { get; } = [];
     public IReadOnlyList<MonitorOption> Monitors { get; }
     public ObservableCollection<OptimizationCardViewModel> Optimizations { get; } = [];
     public ObservableCollection<MutedDiskOption> MutedDisks { get; } = [];
+    public ObservableCollection<VolumeCheckButtonItem> SelectedDiskVolumes { get; } = [];
 
 #if STORE_BUILD
     public bool ShowSupportLinks => false;
 #else
     public bool ShowSupportLinks => true;
 #endif
-
-    public string AppVersionText => "Versão 1.0.0 — 100% offline, sem telemetria";
 
     public bool IsBusy
     {
@@ -153,10 +206,14 @@ public sealed class MainWindowViewModel : ObservableObject
         {
             if (SetProperty(ref _selectedDisk, value))
             {
+                VolumeScanFeedback = string.Empty;
                 RefreshSelectedDiskDetails();
             }
         }
     }
+
+    public bool HasSelectedDiskAlerts => SelectedDisk?.Snapshot.Alerts.Count > 0;
+    public bool HasSelectedDiskVolumes => SelectedDiskVolumes.Count > 0;
 
     public string RatedTbwInput
     {
@@ -170,12 +227,36 @@ public sealed class MainWindowViewModel : ObservableObject
         private set => SetProperty(ref _historySummaryText, value);
     }
 
+    public string MediaErrorTrendText
+    {
+        get => _mediaErrorTrendText;
+        private set => SetProperty(ref _mediaErrorTrendText, value);
+    }
+
+    public bool HasMediaErrorTrend
+    {
+        get => _hasMediaErrorTrend;
+        private set => SetProperty(ref _hasMediaErrorTrend, value);
+    }
+
+    public bool IsMediaErrorTrendIncreasing
+    {
+        get => _isMediaErrorTrendIncreasing;
+        private set => SetProperty(ref _isMediaErrorTrendIncreasing, value);
+    }
+
+    public string VolumeScanFeedback
+    {
+        get => _volumeScanFeedback;
+        private set => SetProperty(ref _volumeScanFeedback, value);
+    }
+
     public string SelectedDiskSourceText => SelectedDisk?.Snapshot.Smart.Source switch
     {
-        HealthSource.NvmeDirect => "NVMe SMART / Health Log direto (Log Page 0x02)",
-        HealthSource.SataDirect => "SATA SMART direto (ATA)",
-        HealthSource.WindowsWmiPartial => "Leitura parcial via Windows — blocos reserva não verificados",
-        _ => SelectedDisk?.Snapshot.Smart.UnavailableReason ?? "SMART ainda não verificado"
+        HealthSource.NvmeDirect => LocalizationProxy.Instance["SourceNvme"],
+        HealthSource.SataDirect => LocalizationProxy.Instance["SourceSata"],
+        HealthSource.WindowsWmiPartial => LocalizationProxy.Instance["SourceWmiPartial"],
+        _ => SelectedDisk?.Snapshot.Smart.UnavailableReason ?? LocalizationProxy.Instance["SourceUnavailable"]
     };
 
     public string SelectedDiskMetricsText
@@ -183,40 +264,46 @@ public sealed class MainWindowViewModel : ObservableObject
         get
         {
             if (SelectedDisk is null) return string.Empty;
+            var loc = LocalizationProxy.Instance;
+            var culture = DldStrings.GetCulture(loc.Language);
             var d = SelectedDisk.Snapshot;
             var s = d.Smart;
-            var ptBr = CultureInfo.GetCultureInfo("pt-BR");
+
+            string volumes = d.DriveLetters.Count > 0
+                ? string.Join(", ", d.DriveLetters)
+                : loc["AttrNoDriveLetter"];
+
             var lines = new List<string>
             {
-                $"Barramento: {d.BusType} | Tipo: {d.MediaKind} | Volumes: {(d.DriveLetters.Count > 0 ? string.Join(", ", d.DriveLetters) : "Sem letra montada")}",
-                $"Modo Read-Only no Windows: {(d.IsWindowsReadOnly ? "SIM (CRÍTICO)" : "Não")}"
+                loc.Format("AttrBusKindVolumes", d.BusType, d.MediaKind, volumes),
+                loc.Format("AttrReadOnlyLine", d.IsWindowsReadOnly ? loc["AttrYesCritical"] : loc["AttrNo"])
             };
 
             if (s.Source == HealthSource.NvmeDirect)
             {
-                lines.Add($"Available Spare (Blocos Reserva): {s.AvailableSpare}% (Limiar: {s.AvailableSpareThreshold}%)");
-                lines.Add($"Desgaste (Percentage Used): {s.PercentageUsed}% | CriticalWarning: 0x{s.CriticalWarning:X2}");
-                lines.Add($"Erros de mídia: {s.MediaErrors ?? 0} | Horas ligado: {s.PowerOnHours?.ToString("N0", ptBr) ?? "—"}");
+                lines.Add(loc.Format("AttrNvmeSpare", s.AvailableSpare ?? 0, s.AvailableSpareThreshold ?? 0));
+                lines.Add(loc.Format("AttrNvmeWear", s.PercentageUsed ?? 0, s.CriticalWarning));
+                lines.Add(loc.Format("AttrNvmeErrorsHours", s.MediaErrors ?? 0, s.PowerOnHours?.ToString("N0", culture) ?? "—"));
                 if (s.DataUnitsWrittenBytes.HasValue)
                 {
                     double tb = s.DataUnitsWrittenBytes.Value / 1_000_000_000_000.0;
-                    lines.Add($"Total gravado (TBW): {tb.ToString("0.00", ptBr)} TB");
+                    lines.Add(loc.Format("AttrNvmeTbw", tb.ToString("0.00", culture)));
                 }
             }
             else if (s.Source == HealthSource.SataDirect)
             {
-                if (s.SataLifeRemaining.HasValue) lines.Add($"Vida útil SSD SATA: {s.SataLifeRemaining}%");
-                lines.Add($"Setores realocados: {s.ReallocatedSectors ?? 0} | Pendentes: {s.PendingSectors ?? 0} | Incorrigíveis: {s.UncorrectableSectors ?? 0}");
-                if (s.PowerOnHours.HasValue) lines.Add($"Horas ligado: {s.PowerOnHours.Value.ToString("N0", ptBr)}");
+                if (s.SataLifeRemaining.HasValue) lines.Add(loc.Format("AttrSataLife", s.SataLifeRemaining.Value));
+                lines.Add(loc.Format("AttrSataSectors", s.ReallocatedSectors ?? 0, s.PendingSectors ?? 0, s.UncorrectableSectors ?? 0));
+                if (s.PowerOnHours.HasValue) lines.Add(loc.Format("AttrHours", s.PowerOnHours.Value.ToString("N0", culture)));
             }
             else if (s.Source == HealthSource.WindowsWmiPartial)
             {
-                lines.Add($"Status Windows: {s.WmiHealthStatus ?? "—"} | Desgaste WMI: {(s.WmiWear.HasValue ? $"{s.WmiWear}%" : "—")}");
+                lines.Add(loc.Format("AttrWmiLine", s.WmiHealthStatus ?? "—", s.WmiWear.HasValue ? $"{s.WmiWear}%" : "—"));
             }
 
             if (s.TemperatureC.HasValue)
             {
-                lines.Add($"Temperatura: {s.TemperatureC}°C");
+                lines.Add(loc.Format("AttrTemperature", s.TemperatureC.Value));
             }
 
             return string.Join(Environment.NewLine, lines);
@@ -224,6 +311,19 @@ public sealed class MainWindowViewModel : ObservableObject
     }
 
     // Settings bindings
+    public AppLanguage SelectedLanguage
+    {
+        get => _app.CurrentSettings.Language;
+        set
+        {
+            if (_app.CurrentSettings.Language != value)
+            {
+                _app.UpdateSettings(_app.CurrentSettings with { Language = value });
+                OnPropertyChanged();
+            }
+        }
+    }
+
     public WidgetPositionPreset SelectedPositionPreset
     {
         get => _app.CurrentSettings.PositionPreset;
@@ -291,7 +391,7 @@ public sealed class MainWindowViewModel : ObservableObject
             double normalized = Math.Clamp(value / 100.0, 0.4, 1.0);
             if (Math.Abs(_app.CurrentSettings.Opacity - normalized) > 0.005)
             {
-                _app.UpdateSettings(_app.CurrentSettings with { Opacity = normalized });
+                _app.UpdateOpacityLive(normalized);
                 OnPropertyChanged();
             }
         }
@@ -396,13 +496,49 @@ public sealed class MainWindowViewModel : ObservableObject
         }
     }
 
+    public async Task ScanVolumeIntegrityAsync(string volume)
+    {
+        if (IsBusy || string.IsNullOrWhiteSpace(volume)) return;
+        IsBusy = true;
+        var loc = LocalizationProxy.Instance;
+        VolumeScanFeedback = loc.Format("VolumeIntegrityRunning", volume);
+        try
+        {
+            var res = await _app.HelperLauncher.RunElevatedAsync($"--scan-volume {volume}");
+            if (res.Status == HelperRunStatus.CancelledByUser)
+            {
+                VolumeScanFeedback = loc["OptCancelled"];
+                return;
+            }
+
+            if (res.Status != HelperRunStatus.Succeeded)
+            {
+                VolumeScanFeedback = loc.Format("VolumeIntegrityFailed", volume, res.Message ?? res.ExitCode.ToString());
+                return;
+            }
+
+            var scan = JsonAtomicStore.TryRead<VolumeScanResult>(RuntimeEnvironmentInfo.GetVolumeScanResultPath());
+            if (scan is null)
+            {
+                VolumeScanFeedback = loc.Format("VolumeIntegrityClean", volume);
+                return;
+            }
+
+            VolumeScanFeedback = scan.IsClean
+                ? loc.Format("VolumeIntegrityClean", scan.Volume)
+                : loc.Format("VolumeIntegrityIssues", scan.Volume, scan.ExitCode);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     public async Task RefreshScheduleStatusAsync()
     {
         var result = await _app.HelperLauncher.RunStandardAsync("--check-schedule");
         IsScheduleInstalled = result.Status == HelperRunStatus.Succeeded;
-        ScheduleStatusText = IsScheduleInstalled
-            ? "Monitoramento automático ativo (atualiza SMART no logon e a cada 1 hora sem pop-up UAC)."
-            : "Monitoramento automático desativado (leitura SMART apenas sob demanda).";
+        UpdateScheduleStatusText();
     }
 
     public async Task InstallScheduleAsync()
@@ -472,7 +608,8 @@ public sealed class MainWindowViewModel : ObservableObject
     {
         if (IsBusy) return;
         IsBusy = true;
-        OptimizerFeedback = $"Aplicando '{card.Title}'...";
+        var loc = LocalizationProxy.Instance;
+        OptimizerFeedback = loc.Format("OptApplying", card.Title);
         try
         {
             string args = string.IsNullOrWhiteSpace(card.Model.TargetVolume)
@@ -481,9 +618,9 @@ public sealed class MainWindowViewModel : ObservableObject
             var res = await _app.HelperLauncher.RunElevatedAsync(args);
             OptimizerFeedback = res.Status switch
             {
-                HelperRunStatus.Succeeded => $"'{card.Title}' aplicado com sucesso (backup original preservado).",
-                HelperRunStatus.CancelledByUser => "Alteração cancelada pelo usuário.",
-                _ => $"Falha: {res.Message}"
+                HelperRunStatus.Succeeded => loc.Format("OptAppliedOk", card.Title),
+                HelperRunStatus.CancelledByUser => loc["OptCancelled"],
+                _ => loc.Format("OptFailed", res.Message ?? res.ExitCode.ToString())
             };
             await LoadOptimizerStatusCoreAsync();
         }
@@ -497,7 +634,8 @@ public sealed class MainWindowViewModel : ObservableObject
     {
         if (IsBusy) return;
         IsBusy = true;
-        OptimizerFeedback = $"Restaurando padrão original de '{card.Title}'...";
+        var loc = LocalizationProxy.Instance;
+        OptimizerFeedback = loc.Format("OptReverting", card.Title);
         try
         {
             string args = string.IsNullOrWhiteSpace(card.Model.TargetVolume)
@@ -506,9 +644,9 @@ public sealed class MainWindowViewModel : ObservableObject
             var res = await _app.HelperLauncher.RunElevatedAsync(args);
             OptimizerFeedback = res.Status switch
             {
-                HelperRunStatus.Succeeded => $"Estado original de '{card.Title}' restaurado com sucesso.",
-                HelperRunStatus.CancelledByUser => "Reversão cancelada pelo usuário.",
-                _ => $"Falha ao reverter: {res.Message}"
+                HelperRunStatus.Succeeded => loc.Format("OptRevertedOk", card.Title),
+                HelperRunStatus.CancelledByUser => loc["OptRevertCancelled"],
+                _ => loc.Format("OptRevertFailed", res.Message ?? res.ExitCode.ToString())
             };
             await LoadOptimizerStatusCoreAsync();
         }
@@ -527,6 +665,65 @@ public sealed class MainWindowViewModel : ObservableObject
         catch { /* ignore */ }
     }
 
+    private void OnAppSnapshotUpdated(object? sender, EventArgs e)
+    {
+        if (SelectedDisk is null && Widget.Disks.Count > 0)
+        {
+            SelectedDisk = Widget.Disks[0];
+        }
+        SyncMutedDiskOptions();
+        RefreshSelectedDiskDetails();
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        RebuildLocalizedOptions();
+        UpdateScheduleStatusText();
+        foreach (var opt in Optimizations)
+        {
+            opt.RefreshLocalization();
+        }
+        RefreshSelectedDiskDetails();
+        OnPropertyChanged(nameof(SelectedLanguage));
+        OnPropertyChanged(nameof(SelectedPositionPreset));
+        OnPropertyChanged(nameof(SelectedTheme));
+        OnPropertyChanged(nameof(SelectedLayerMode));
+    }
+
+    private void RebuildLocalizedOptions()
+    {
+        var loc = LocalizationProxy.Instance;
+
+        LanguageOptions.Clear();
+        LanguageOptions.Add(new(AppLanguage.Auto, loc["LangAuto"]));
+        LanguageOptions.Add(new(AppLanguage.PtBr, loc["LangPtBr"]));
+        LanguageOptions.Add(new(AppLanguage.EnUs, loc["LangEnUs"]));
+        LanguageOptions.Add(new(AppLanguage.EsEs, loc["LangEsEs"]));
+
+        PositionPresets.Clear();
+        PositionPresets.Add(new(WidgetPositionPreset.TopRight, loc["PosTopRight"]));
+        PositionPresets.Add(new(WidgetPositionPreset.TopLeft, loc["PosTopLeft"]));
+        PositionPresets.Add(new(WidgetPositionPreset.BottomRight, loc["PosBottomRight"]));
+        PositionPresets.Add(new(WidgetPositionPreset.BottomLeft, loc["PosBottomLeft"]));
+        PositionPresets.Add(new(WidgetPositionPreset.Custom, loc["PosCustom"]));
+
+        ThemeOptions.Clear();
+        ThemeOptions.Add(new(AppThemeMode.Dark, loc["ThemeDark"]));
+        ThemeOptions.Add(new(AppThemeMode.Light, loc["ThemeLight"]));
+        ThemeOptions.Add(new(AppThemeMode.FollowWindows, loc["ThemeWindows"]));
+
+        LayerOptions.Clear();
+        LayerOptions.Add(new(WidgetLayerMode.DesktopBottom, loc["LayerDesktopBottom"]));
+        LayerOptions.Add(new(WidgetLayerMode.AlwaysOnTop, loc["LayerAlwaysOnTop"]));
+    }
+
+    private void UpdateScheduleStatusText()
+    {
+        ScheduleStatusText = IsScheduleInstalled
+            ? LocalizationProxy.Instance["ScheduleActive"]
+            : LocalizationProxy.Instance["ScheduleInactive"];
+    }
+
     private async Task ApplyStartupAsync(bool enabled)
     {
         bool ok = await _app.SettingsService.ApplyStartupSettingAsync(enabled);
@@ -541,26 +738,54 @@ public sealed class MainWindowViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(SelectedDiskSourceText));
         OnPropertyChanged(nameof(SelectedDiskMetricsText));
+        OnPropertyChanged(nameof(HasSelectedDiskAlerts));
 
+        SelectedDiskVolumes.Clear();
         if (SelectedDisk is null)
         {
             RatedTbwInput = string.Empty;
             HistorySummaryText = string.Empty;
+            HasMediaErrorTrend = false;
+            MediaErrorTrendText = string.Empty;
+            OnPropertyChanged(nameof(HasSelectedDiskVolumes));
             return;
         }
 
-        double? ratedTbw = _app.CurrentSettings.DiskRatedTbwOverrides.TryGetValue(SelectedDisk.DiskId, out double v)
-            ? v
+        foreach (string v in SelectedDisk.Snapshot.DriveLetters)
+        {
+            SelectedDiskVolumes.Add(new VolumeCheckButtonItem(v));
+        }
+        OnPropertyChanged(nameof(HasSelectedDiskVolumes));
+
+        var lang = LocalizationProxy.Instance.Language;
+        var culture = DldStrings.GetCulture(lang);
+
+        double? ratedTbw = _app.CurrentSettings.DiskRatedTbwOverrides.TryGetValue(SelectedDisk.DiskId, out double vTbw)
+            ? vTbw
             : null;
-        RatedTbwInput = ratedTbw.HasValue ? ratedTbw.Value.ToString("0.#", CultureInfo.GetCultureInfo("pt-BR")) : string.Empty;
+        RatedTbwInput = ratedTbw.HasValue ? ratedTbw.Value.ToString("0.#", culture) : string.Empty;
 
         var allHistory = HistoryLogStore.ReadAll(RuntimeEnvironmentInfo.GetHistoryLogPath());
         var diskHistory = allHistory
             .Where(e => e.DiskId.Equals(SelectedDisk.DiskId, StringComparison.OrdinalIgnoreCase))
             .ToArray();
 
-        var estimate = HistoryAnalyzer.Analyze(diskHistory, ratedTbw);
+        var estimate = HistoryAnalyzer.Analyze(diskHistory, ratedTbw, lang);
         HistorySummaryText = estimate.SummaryText;
+
+        if (SelectedDisk.Snapshot.Smart.Source == HealthSource.NvmeDirect)
+        {
+            var trend = HistoryAnalyzer.AnalyzeMediaErrorTrend(diskHistory, lang, SelectedDisk.Snapshot.Smart.MediaErrors);
+            HasMediaErrorTrend = trend.Kind != MediaErrorTrendKind.NotApplicable;
+            IsMediaErrorTrendIncreasing = trend.Kind == MediaErrorTrendKind.Increasing;
+            MediaErrorTrendText = trend.SummaryText;
+        }
+        else
+        {
+            HasMediaErrorTrend = false;
+            IsMediaErrorTrendIncreasing = false;
+            MediaErrorTrendText = string.Empty;
+        }
     }
 
     private void SyncMutedDiskOptions()

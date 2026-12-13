@@ -12,12 +12,21 @@ public partial class MainWindow : Window
         InitializeComponent();
         _vm = new MainWindowViewModel(app, initialDiskId);
         DataContext = _vm;
+        Closed += (_, _) => _vm.Dispose();
     }
 
     public void SelectDisk(string? diskId) => _vm.SelectDisk(diskId);
 
     private void RefreshSmart_Click(object sender, RoutedEventArgs e) =>
         _ = _vm.RefreshSmartNowAsync();
+
+    private void ScanVolumeIntegrity_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: VolumeCheckButtonItem item })
+        {
+            _ = _vm.ScanVolumeIntegrityAsync(item.Volume);
+        }
+    }
 
     private void SaveTbw_Click(object sender, RoutedEventArgs e) =>
         _vm.SaveRatedTbwForSelectedDisk();

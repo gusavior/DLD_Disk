@@ -1,13 +1,14 @@
 using System.Management;
 using System.Text.RegularExpressions;
 using DLD.Core.Health;
+using DLD.Core.Localization;
 using DLD.Core.Models;
 
 namespace DLD.Core.Native;
 
 public sealed class PhysicalDiskScanner
 {
-    public HealthSnapshotFile ScanAllDisks(int lowFreeSpaceThresholdPercent = 15)
+    public HealthSnapshotFile ScanAllDisks(int lowFreeSpaceThresholdPercent = 15, AppLanguage language = AppLanguage.PtBr)
     {
         var wmiDisks = QueryWmiDiskDrives();
         var storageMeta = QueryMsftPhysicalDiskMetadata();
@@ -20,15 +21,21 @@ public sealed class PhysicalDiskScanner
             storageMeta.TryGetValue(disk.PhysicalIndex, out var msftInfo);
             spaceByIndex.TryGetValue(disk.PhysicalIndex, out var spaceInfo);
 
-            DiskBusType busType = msftInfo?.BusType ?? InferBusType(disk.InterfaceType, disk.FriendlyName);
-            DiskMediaKind mediaKind = msftInfo?.MediaKind ?? InferMediaKind(busType, disk.FriendlyName);
+            string friendlyName = !string.IsNullOrWhiteSpace(msftInfo?.FriendlyName)
+                ? msftInfo!.FriendlyName!
+                : disk.FriendlyName;
+
+            DiskBusType busType = msftInfo is { BusType: not DiskBusType.Unknown }
+                ? msftInfo.BusType
+                : InferBusType(disk.InterfaceType, friendlyName);
+
+            DiskMediaKind mediaKind = msftInfo is { MediaKind: not DiskMediaKind.Unknown }
+                ? msftInfo.MediaKind
+                : InferMediaKind(busType, friendlyName);
 
             bool isReadOnly = msftInfo?.IsReadOnly ?? false;
             SmartHealthData smart;
             string? serial = disk.SerialNumber;
-            string friendlyName = !string.IsNullOrWhiteSpace(msftInfo?.FriendlyName)
-                ? msftInfo!.FriendlyName!
-                : disk.FriendlyName;
 
             using var handle = NativeStorageInterop.OpenPhysicalDrive(disk.PhysicalIndex, readWrite: true, out int rwErr);
             using var fallbackHandle = handle.IsInvalid
@@ -79,7 +86,8 @@ public sealed class PhysicalDiskScanner
                 mediaKind,
                 isReadOnly,
                 spaceInfo?.FreePercent,
-                lowFreeSpaceThresholdPercent);
+                lowFreeSpaceThresholdPercent,
+                language);
 
             string diskId = BuildStableDiskId(serial, friendlyName, disk.PhysicalIndex);
 
@@ -239,12 +247,28 @@ public sealed class PhysicalDiskScanner
         return DiskBusType.Unknown;
     }
 
-    private static DiskMediaKind InferMediaKind(DiskBusType busType, string friendlyName)
+    public static DiskMediaKind InferMediaKind(DiskBusType busType, string friendlyName)
     {
-        if (busType == DiskBusType.Nvme || friendlyName.Contains("SSD", StringComparison.OrdinalIgnoreCase) || friendlyName.Contains("NVMe", StringComparison.OrdinalIgnoreCase))
+        if (busType == DiskBusType.Nvme)
         {
             return DiskMediaKind.Ssd;
         }
+
+        string name = friendlyName ?? string.Empty;
+        if (name.Contains("SSD", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("NVMe", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("Solid State", StringComparison.OrdinalIgnoreCase) ||
+            Regex.IsMatch(name, @"\b(EVO|QVO|MX500|BX500|KC600|A400|SA400|UV500|CS900|SU650|SU800|SN\d{3}|SX\d{4})\b", RegexOptions.IgnoreCase))
+        {
+            return DiskMediaKind.Ssd;
+        }
+
+        if (name.Contains("HDD", StringComparison.OrdinalIgnoreCase) ||
+            Regex.IsMatch(name, @"\b(WDC\s+WD\d+[A-Z0-9]*|ST\d{3,4}[A-Z]{2}\d*|TOSHIBA\s+(DT|HD|MQ)\w*|Barracuda|IronWolf|SkyHawk|Caviar)\b", RegexOptions.IgnoreCase))
+        {
+            return DiskMediaKind.Hdd;
+        }
+
         return DiskMediaKind.Unknown;
     }
 
