@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <Resource Include="..\..\assets\logo.png" Link="Assets\logo.png" Condition="Exists('..\..\assets\logo.png')" />
+    <Resource Include="..\..\assets\dev-avatar.png" Link="Assets\dev-avatar.png" Condition="Exists('..\..\assets\dev-avatar.png')" />
     <Content Include="..\..\assets\dld-disk.ico" Link="Assets\dld-disk.ico" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\assets\dld-disk.ico')" />
   </ItemGroup>
 </Project>
