@@ -47,6 +47,7 @@ public sealed class V13LocalizationTests
             "AboutMotivationDesc",
             "AboutDevTitle",
             "AboutDevDesc",
+            "AboutSupportKofiBtn",
             "LangFrFr",
             "LangItIt",
             "LangDeDe",

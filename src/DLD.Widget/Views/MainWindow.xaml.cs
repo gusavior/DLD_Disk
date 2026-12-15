@@ -64,4 +64,7 @@ public partial class MainWindow : Window
 
     private void OpenLivePixSub_Click(object sender, RoutedEventArgs e) =>
         MainWindowViewModel.OpenExternalUrl("https://livepix.gg/gusame/assinatura");
+
+    private void OpenKoFi_Click(object sender, RoutedEventArgs e) =>
+        MainWindowViewModel.OpenExternalUrl("https://ko-fi.com/gusame");
 }

@@ -316,10 +316,11 @@ public static partial class DldStrings
         ["AboutFormulaTitle"] = "Como a Saúde Composta é calculada",
         ["AboutFormulaDesc"] = "O DLD Disk não confia apenas no status genérico 'Healthy' do Windows. Em discos NVMe, combina desgaste (Percentage Used), margem real de blocos reserva (Available Spare vs limiar), erros de mídia e flags críticas (Read-Only). Em SATA, avalia vida útil de SSD e setores realocados, pendentes e incorrigíveis. Quando o SMART direto não é acessível, exibe 'N/D' com transparência — nunca inventa 100%.",
         ["AboutGitHubBtn"] = "Abrir Repositório no GitHub",
-        ["AboutSupportTitle"] = "Apoie o Projeto (LivePix)",
+        ["AboutSupportTitle"] = "Apoie o Projeto (LivePix & Ko-fi)",
         ["AboutSupportDesc"] = "O DLD Disk é gratuito e open-source no GitHub. Se o projeto ajudou a proteger seus SSDs e seus dados, considere apoiar o desenvolvimento!",
         ["AboutSupportOneTimeBtn"] = "Apoio Pontual (LivePix)",
-        ["AboutSupportMonthlyBtn"] = "Assinatura Mensal (LivePix)"
+        ["AboutSupportMonthlyBtn"] = "Assinatura Mensal (LivePix)",
+        ["AboutSupportKofiBtn"] = "Apoio Internacional (Ko-fi)"
     };
 
     private static readonly Dictionary<string, string> EnUs = new(StringComparer.Ordinal)
@@ -543,10 +544,11 @@ public static partial class DldStrings
         ["AboutFormulaTitle"] = "How Composite Health is Calculated",
         ["AboutFormulaDesc"] = "DLD Disk never relies solely on Windows' generic 'Healthy' status. On NVMe drives it combines wear (Percentage Used), Available Spare margin vs threshold, media errors, and critical Read-Only flags. On SATA drives it checks SSD life and reallocated, pending, and uncorrectable sectors. Whenever direct SMART is unavailable it honestly shows 'N/A' — never a fake 100%.",
         ["AboutGitHubBtn"] = "Open GitHub Repository",
-        ["AboutSupportTitle"] = "Support the Project (LivePix)",
+        ["AboutSupportTitle"] = "Support the Project (Ko-fi & LivePix)",
         ["AboutSupportDesc"] = "DLD Disk is free and open-source on GitHub. If it helped protect your SSDs and data, consider supporting development!",
         ["AboutSupportOneTimeBtn"] = "One-Time Support (LivePix)",
-        ["AboutSupportMonthlyBtn"] = "Monthly Subscription (LivePix)"
+        ["AboutSupportMonthlyBtn"] = "Monthly Subscription (LivePix)",
+        ["AboutSupportKofiBtn"] = "Support on Ko-fi (Global)"
     };
 
     private static readonly Dictionary<string, string> EsEs = new(StringComparer.Ordinal)
@@ -770,9 +772,10 @@ public static partial class DldStrings
         ["AboutFormulaTitle"] = "Cómo se Calcula la Salud Compuesta",
         ["AboutFormulaDesc"] = "DLD Disk nunca confía solo en el estado genérico 'Healthy' de Windows. En NVMe combina desgaste (Percentage Used), bloques de reserva (Available Spare vs umbral), errores de medios y banderas críticas (Read-Only). En SATA evalúa vida útil de SSD y sectores reasignados, pendientes e incorregibles. Si SMART no está disponible, muestra 'N/D' con total transparencia.",
         ["AboutGitHubBtn"] = "Abrir Repositorio en GitHub",
-        ["AboutSupportTitle"] = "Apoya el Proyecto (LivePix)",
+        ["AboutSupportTitle"] = "Apoya el Proyecto (Ko-fi y LivePix)",
         ["AboutSupportDesc"] = "DLD Disk es gratuito y de código abierto en GitHub. Si te ayudó a proteger tus SSD y tus datos, ¡considera apoyar su desarrollo!",
         ["AboutSupportOneTimeBtn"] = "Apoyo Puntual (LivePix)",
-        ["AboutSupportMonthlyBtn"] = "Suscripción Mensual (LivePix)"
+        ["AboutSupportMonthlyBtn"] = "Suscripción Mensual (LivePix)",
+        ["AboutSupportKofiBtn"] = "Apoyo Internacional (Ko-fi)"
     };
 }
