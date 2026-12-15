@@ -49,13 +49,13 @@ O **DLD Disk** (*Don't Let Die Disk*) resolve esse problema de forma leve, trans
 
 ## Principais Recursos
 
-- **Widget compacto, elegante e reposicionável:** inicia no canto superior direito por padrão, mas você pode arrastar livremente, escolher presets (*Superior/Inferior, Esquerdo/Direito*), selecionar monitor, travar posição, ajustar opacidade (40%–100%), alternar tema (*Escuro*, *Claro* ou *Seguir Windows*), fixar na área de trabalho ou ativar o **modo clique-através** (*click-through*) para jogos e trabalho.
+- **Widget compacto, elegante e reposicionável:** inicia no canto superior direito por padrão, mas você pode arrastar livremente, escolher presets (*Superior/Inferior, Esquerdo/Direito*), selecionar monitor, travar posição, ajustar opacidade (40%–100%), escolher entre **13 temas visuais** (*Escuro*, *Claro*, *Seguir Windows*, *Carbono & Vermelho*, *Grafite & Âmbar*, *Rosa Gamer*, *Branco & Rosa*, *Preto & Verde*, *Vice City Neon* e mais), fixar na área de trabalho ou ativar o **modo clique-através** (*click-through*) para jogos e trabalho.
 - **Baixíssimo consumo de RAM e CPU:** escrito em C#/.NET 8 com WPF + chamadas nativas Win32 (`DeviceIoControl` e `Pdh.dll`). Uso do disco atualiza a cada 1,5s sem privilégio de Administrador; espaço livre a cada 30s; e a **saúde SMART/NVMe atualiza apenas na inicialização, a cada 1 hora (opt-in) e sob demanda**.
 - **Saúde Composta real (sem falsa tranquilidade):** em NVMe, lê diretamente a *Log Page `0x02`* combinando desgaste (`PercentageUsed`), margem de blocos reserva (`AvailableSpare` vs `AvailableSpareThreshold`), erros de mídia (`MediaErrors`) e flags críticas (`CriticalWarning`, incluindo *Read-Only*). Em SATA, lê setores realocados (`0x05`), pendentes (`0xC5`), incorrigíveis (`0xC6`) e vida útil de SSD. Se o SMART direto não puder ser lido, exibe **`N/D`** — nunca inventa `100%`.
 - **Alertas nativos do Windows (*Toast*):** avisa sobre queda de blocos reserva, modo *Read-Only*, temperatura crítica e espaço livre baixo em SSDs (com cooldown de 6h para não incomodar).
 - **Histórico leve de escrita (7+ dias):** acompanha seu ritmo médio em `GB/dia` e projeção em `TB/ano`, com campo opcional para informar o TBW nominal do fabricante.
 - **Otimizador de Longevidade 100% opt-in com reversão em 1 clique:** nada é alterado sem sua aprovação. Antes de aplicar qualquer ajuste, o estado original do Windows é salvo em `%ProgramData%\DLD_Disk\optimizer_backup.json` para desfazer com segurança.
-- **Multilíngue em tempo real:** suporte nativo a **Português (Brasil)**, **English** e **Español** (detecção automática do Windows ou troca instantânea em Configurações).
+- **Multilíngue em tempo real (8 idiomas):** suporte nativo a **Português (Brasil)**, **English**, **Español**, **Français**, **Italiano**, **Deutsch**, **日本語** e **Русский** (detecção automática do Windows ou troca instantânea em Configurações).
 - **Tendência de Erros de Mídia e Verificação NTFS (`/scan`):** acompanha se erros históricos NVMe estão estáveis ou crescendo ao longo dos dias, e oferece verificação rápida somente leitura (`chkdsk /scan`, sem reiniciar) direto na aba de Saúde.
 - **100% offline e zero telemetria:** nenhum dado sai do seu computador.
 
@@ -121,10 +121,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File packaging\build-release.ps1
 
 ## Apoie o Projeto (LivePix)
 
-O **DLD Disk** é gratuito e código aberto sob licença MIT. Se este projeto te ajudou a cuidar melhor dos seus SSDs ou evitou a perda de dados importantes, você pode apoiar o desenvolvimento pelo **LivePix**:
+O **DLD Disk** é gratuito, sem anúncios e código aberto sob licença MIT, mantido de forma independente. Se este projeto te ajudou a cuidar melhor dos seus SSDs ou evitou a perda de dados importantes, você pode apoiar o desenvolvimento clicando nos cards abaixo:
 
-- **Apoio pontual:** https://livepix.gg/gusame
-- **Assinatura mensal:** https://livepix.gg/gusame/assinatura
+<p align="center">
+  <a href="https://livepix.gg/gusame" target="_blank">
+    <img src="assets/cards/apoio-unico.png" alt="Apoio Único — LivePix" width="340" />
+  </a>
+  &nbsp;
+  <a href="https://livepix.gg/gusame/assinatura" target="_blank">
+    <img src="assets/cards/apoio-mensal.png" alt="Apoio Mensal — LivePix" width="340" />
+  </a>
+</p>
+
+- **Apoio Único:** https://livepix.gg/gusame
+- **Apoio Mensal:** https://livepix.gg/gusame/assinatura
 
 Muito obrigado por apoiar projetos brasileiros de código aberto!
 

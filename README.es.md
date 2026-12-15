@@ -45,12 +45,12 @@ Los SSD NVMe y SATA modernos pueden agotar silenciosamente sus **bloques de rese
 
 ## Características Principales
 
-- **Widget compacto, elegante y reposicionable:** inicia en la esquina superior derecha, permite arrastrar libremente, elegir esquinas/monitor, bloquear posición, temas Oscuro/Claro/Windows, opacidad ajustable (40%–100%), fijación en el escritorio y **modo clic a través** (*click-through*) para juegos o trabajo.
+- **Widget compacto, elegante y reposicionable:** inicia en la esquina superior derecha, permite arrastrar libremente, elegir esquinas/monitor, bloquear posición, **13 temas visuales** (Oscuro, Claro, Windows, Carbono y Rojo, Grafito y Ámbar, Rosa Gamer, Blanco y Rosa, Negro y Verde, Vice City Neón y más), opacidad ajustable (40%–100%), fijación en el escritorio y **modo clic a través** (*click-through*) para juegos o trabajo.
 - **Consumo mínimo de RAM y CPU:** C#/.NET 8 WPF + llamadas nativas Win32 (`DeviceIoControl` y `Pdh.dll`). Uso del disco cada 1,5s sin permisos de Administrador; espacio libre cada 30s; **salud SMART/NVMe solo al iniciar, cada 1 hora (opcional) y bajo demanda**.
 - **Salud Compuesta real (sin falsa tranquilidad):** combina desgaste NVMe (`PercentageUsed`), bloques de reserva (`AvailableSpare` vs umbral), errores de medios (`MediaErrors`) y banderas críticas (`Read-Only`); en SATA analiza vida útil del SSD y sectores reasignados, pendientes e incorregibles. Si SMART no es accesible, muestra **`N/D`** con total transparencia.
 - **Tendencia de Errores de Medios y Verificación NTFS (`/scan`):** muestra si los errores históricos NVMe están estables o aumentando, e incluye verificación rápida en línea (`chkdsk /scan`, solo lectura y sin reiniciar) desde la pestaña de Salud.
 - **Optimizador de Longevidad 100% opcional y reversible:** TRIM, Hibernación (`hiberfil.sys`), marca de último acceso NTFS, exclusión instantánea de búsqueda en SSD secundarios (`ISearchCrawlScopeManager`, protegiendo `C:`) y SysMain — cada ajuste guarda el valor original para revertir en 1 clic.
-- **Multilenguaje en tiempo real:** Português (Brasil), English y Español (automático según Windows o cambio instantáneo en Configuración).
+- **Multilenguaje en tiempo real (8 idiomas):** Português (Brasil), English, Español, Français, Italiano, Deutsch, 日本語 y Русский (automático según Windows o cambio instantáneo en Configuración).
 - **100% sin conexión y cero telemetría:** ningún dato sale de tu equipo.
 
 ---
@@ -73,14 +73,24 @@ Requisitos: Windows 10/11 (x64) y [.NET 8 SDK](https://dotnet.microsoft.com/down
 git clone https://github.com/gusavior/DLD_Disk.git
 cd DLD_Disk
 dotnet test DLD_Disk.sln
-powershell -NoProfile -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.1.0
+powershell -NoProfile -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.3.0
 ```
 
 ---
 
 ## Apoya el Proyecto (LivePix)
 
-**DLD Disk** es gratuito y de código abierto bajo licencia MIT. Si te ayudó a proteger tus SSD y tus datos, puedes apoyar su desarrollo en **LivePix**:
+**DLD Disk** es gratuito, sin anuncios y de código abierto bajo licencia MIT, mantenido de forma independiente. Si te ayudó a proteger tus SSD y tus datos, puedes apoyar su desarrollo en los cards de abajo:
+
+<p align="center">
+  <a href="https://livepix.gg/gusame" target="_blank">
+    <img src="assets/cards/apoio-unico.png" alt="Apoyo Único — LivePix" width="340" />
+  </a>
+  &nbsp;
+  <a href="https://livepix.gg/gusame/assinatura" target="_blank">
+    <img src="assets/cards/apoio-mensal.png" alt="Apoyo Mensual — LivePix" width="340" />
+  </a>
+</p>
 
 - **Apoyo puntual:** https://livepix.gg/gusame
 - **Suscripción mensual:** https://livepix.gg/gusame/assinatura

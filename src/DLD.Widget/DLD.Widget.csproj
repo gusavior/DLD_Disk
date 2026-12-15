@@ -13,7 +13,8 @@
     <ApplicationIcon Condition="Exists('..\..\assets\dld-disk.ico')">..\..\assets\dld-disk.ico</ApplicationIcon>
     <AssemblyName>DLD.Widget</AssemblyName>
     <RootNamespace>DLD.Widget</RootNamespace>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
+    <SatelliteResourceLanguages>pt-BR;en-US;es;fr;it;de;ja;ru</SatelliteResourceLanguages>
     <Product>DLD Disk</Product>
     <Authors>Gustavo (gusavior)</Authors>
     <DefineConstants Condition="'$(StoreBuild)' == 'true'">$(DefineConstants);STORE_BUILD</DefineConstants>

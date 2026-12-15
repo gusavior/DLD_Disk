@@ -719,7 +719,12 @@ public sealed class MainWindowViewModel : ObservableObject, IDisposable
             (AppLanguage.Auto, loc["LangAuto"]),
             (AppLanguage.PtBr, loc["LangPtBr"]),
             (AppLanguage.EnUs, loc["LangEnUs"]),
-            (AppLanguage.EsEs, loc["LangEsEs"])
+            (AppLanguage.EsEs, loc["LangEsEs"]),
+            (AppLanguage.FrFr, loc["LangFrFr"]),
+            (AppLanguage.ItIt, loc["LangItIt"]),
+            (AppLanguage.DeDe, loc["LangDeDe"]),
+            (AppLanguage.JaJp, loc["LangJaJp"]),
+            (AppLanguage.RuRu, loc["LangRuRu"])
         ]);
 
         UpsertOptions(PositionPresets,

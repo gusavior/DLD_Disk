@@ -7,10 +7,15 @@ public enum AppLanguage
     Auto = 0,
     PtBr = 1,
     EnUs = 2,
-    EsEs = 3
+    EsEs = 3,
+    FrFr = 4,
+    ItIt = 5,
+    DeDe = 6,
+    JaJp = 7,
+    RuRu = 8
 }
 
-public static class DldStrings
+public static partial class DldStrings
 {
     public static AppLanguage ResolveEffective(AppLanguage preferred)
     {
@@ -20,19 +25,32 @@ public static class DldStrings
         }
 
         string iso = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant();
-        return iso switch
+        return ResolveFromIso(iso);
+    }
+
+    public static AppLanguage ResolveFromIso(string? twoLetterIso) =>
+        (twoLetterIso ?? string.Empty).Trim().ToLowerInvariant() switch
         {
             "pt" => AppLanguage.PtBr,
             "es" => AppLanguage.EsEs,
+            "fr" => AppLanguage.FrFr,
+            "it" => AppLanguage.ItIt,
+            "de" => AppLanguage.DeDe,
+            "ja" => AppLanguage.JaJp,
+            "ru" => AppLanguage.RuRu,
             _ => AppLanguage.EnUs
         };
-    }
 
     public static CultureInfo GetCulture(AppLanguage language) =>
         ResolveEffective(language) switch
         {
             AppLanguage.PtBr => CultureInfo.GetCultureInfo("pt-BR"),
             AppLanguage.EsEs => CultureInfo.GetCultureInfo("es-ES"),
+            AppLanguage.FrFr => CultureInfo.GetCultureInfo("fr-FR"),
+            AppLanguage.ItIt => CultureInfo.GetCultureInfo("it-IT"),
+            AppLanguage.DeDe => CultureInfo.GetCultureInfo("de-DE"),
+            AppLanguage.JaJp => CultureInfo.GetCultureInfo("ja-JP"),
+            AppLanguage.RuRu => CultureInfo.GetCultureInfo("ru-RU"),
             _ => CultureInfo.GetCultureInfo("en-US")
         };
 
@@ -60,6 +78,11 @@ public static class DldStrings
     {
         AppLanguage.EnUs => EnUs,
         AppLanguage.EsEs => EsEs,
+        AppLanguage.FrFr => FrFr,
+        AppLanguage.ItIt => ItIt,
+        AppLanguage.DeDe => DeDe,
+        AppLanguage.JaJp => JaJp,
+        AppLanguage.RuRu => RuRu,
         _ => PtBr
     };
 
@@ -239,6 +262,11 @@ public static class DldStrings
         ["LangPtBr"] = "Português (Brasil)",
         ["LangEnUs"] = "English",
         ["LangEsEs"] = "Español",
+        ["LangFrFr"] = "Français",
+        ["LangItIt"] = "Italiano",
+        ["LangDeDe"] = "Deutsch",
+        ["LangJaJp"] = "日本語",
+        ["LangRuRu"] = "Русский",
         ["SettingsPositionLabel"] = "Posição na tela:",
         ["PosTopRight"] = "Superior Direito (Padrão)",
         ["PosTopLeft"] = "Superior Esquerdo",
@@ -279,8 +307,12 @@ public static class DldStrings
         ["SettingsMuteLabel"] = "Silenciar notificações Toast por disco:",
 
         // Tab 4: About
-        ["AboutVersion"] = "Versão 1.2.0 — 100% offline, sem telemetria",
-        ["AboutLicense"] = "Licença MIT • Código aberto (PT-BR / EN / ES)",
+        ["AboutVersion"] = "Versão 1.3.0 — 100% offline, sem telemetria",
+        ["AboutLicense"] = "Licença MIT • Código aberto (8 idiomas)",
+        ["AboutMotivationTitle"] = "Por que o DLD Disk existe",
+        ["AboutMotivationDesc"] = "O DLD Disk nasceu para ajudar você a acompanhar a saúde real dos seus SSDs e HDs antes que comecem a falhar ou travem em modo somente leitura — algo que o Windows e a maioria dos programas comuns não monitoram com clareza.",
+        ["AboutDevTitle"] = "Sobre o desenvolvedor",
+        ["AboutDevDesc"] = "Sou um desenvolvedor independente que mantém o DLD Disk gratuitamente, sem anúncios e sem renda direta pelo app. Se o projeto ajudou você, deixe uma estrela, compartilhe ou apoie pela página do projeto no GitHub para que eu possa continuar criando novas ferramentas úteis para a comunidade.",
         ["AboutFormulaTitle"] = "Como a Saúde Composta é calculada",
         ["AboutFormulaDesc"] = "O DLD Disk não confia apenas no status genérico 'Healthy' do Windows. Em discos NVMe, combina desgaste (Percentage Used), margem real de blocos reserva (Available Spare vs limiar), erros de mídia e flags críticas (Read-Only). Em SATA, avalia vida útil de SSD e setores realocados, pendentes e incorrigíveis. Quando o SMART direto não é acessível, exibe 'N/D' com transparência — nunca inventa 100%.",
         ["AboutGitHubBtn"] = "Abrir Repositório no GitHub",
@@ -458,6 +490,11 @@ public static class DldStrings
         ["LangPtBr"] = "Português (Brasil)",
         ["LangEnUs"] = "English",
         ["LangEsEs"] = "Español",
+        ["LangFrFr"] = "Français",
+        ["LangItIt"] = "Italiano",
+        ["LangDeDe"] = "Deutsch",
+        ["LangJaJp"] = "日本語",
+        ["LangRuRu"] = "Русский",
         ["SettingsPositionLabel"] = "Screen position:",
         ["PosTopRight"] = "Top Right (Default)",
         ["PosTopLeft"] = "Top Left",
@@ -497,8 +534,12 @@ public static class DldStrings
         ["SettingsFreeSpaceLabel"] = "Warn when SSD free space drops below:",
         ["SettingsMuteLabel"] = "Mute Toast notifications per disk:",
 
-        ["AboutVersion"] = "Version 1.2.0 — 100% offline, zero telemetry",
-        ["AboutLicense"] = "MIT License • Open Source (PT-BR / EN / ES)",
+        ["AboutVersion"] = "Version 1.3.0 — 100% offline, zero telemetry",
+        ["AboutLicense"] = "MIT License • Open Source (8 languages)",
+        ["AboutMotivationTitle"] = "Why DLD Disk Exists",
+        ["AboutMotivationDesc"] = "DLD Disk was built to help people track the real health of their SSDs and HDDs before they fail or lock into Read-Only mode — something Windows and most everyday utilities fail to surface clearly.",
+        ["AboutDevTitle"] = "About the Developer",
+        ["AboutDevDesc"] = "I'm an independent developer maintaining DLD Disk for free, with no ads and no direct income from the app. If it helped you, please star, share, or support the project on GitHub so I can keep building useful open-source tools for everyone.",
         ["AboutFormulaTitle"] = "How Composite Health is Calculated",
         ["AboutFormulaDesc"] = "DLD Disk never relies solely on Windows' generic 'Healthy' status. On NVMe drives it combines wear (Percentage Used), Available Spare margin vs threshold, media errors, and critical Read-Only flags. On SATA drives it checks SSD life and reallocated, pending, and uncorrectable sectors. Whenever direct SMART is unavailable it honestly shows 'N/A' — never a fake 100%.",
         ["AboutGitHubBtn"] = "Open GitHub Repository",
@@ -676,6 +717,11 @@ public static class DldStrings
         ["LangPtBr"] = "Português (Brasil)",
         ["LangEnUs"] = "English",
         ["LangEsEs"] = "Español",
+        ["LangFrFr"] = "Français",
+        ["LangItIt"] = "Italiano",
+        ["LangDeDe"] = "Deutsch",
+        ["LangJaJp"] = "日本語",
+        ["LangRuRu"] = "Русский",
         ["SettingsPositionLabel"] = "Posición en pantalla:",
         ["PosTopRight"] = "Superior Derecha (Predeterminado)",
         ["PosTopLeft"] = "Superior Izquierda",
@@ -715,8 +761,12 @@ public static class DldStrings
         ["SettingsFreeSpaceLabel"] = "Avisar espacio libre bajo en SSD por debajo de:",
         ["SettingsMuteLabel"] = "Silenciar notificaciones Toast por disco:",
 
-        ["AboutVersion"] = "Versión 1.2.0 — 100% sin conexión, cero telemetría",
-        ["AboutLicense"] = "Licencia MIT • Código abierto (PT-BR / EN / ES)",
+        ["AboutVersion"] = "Versión 1.3.0 — 100% sin conexión, cero telemetría",
+        ["AboutLicense"] = "Licencia MIT • Código abierto (8 idiomas)",
+        ["AboutMotivationTitle"] = "Por qué existe DLD Disk",
+        ["AboutMotivationDesc"] = "DLD Disk nació para ayudarte a seguir la salud real de tus SSD y HDD antes de que empiecen a fallar o se bloqueen en modo solo lectura — algo que Windows y la mayoría de programas comunes no muestran con claridad.",
+        ["AboutDevTitle"] = "Sobre el desarrollador",
+        ["AboutDevDesc"] = "Soy un desarrollador independiente que mantiene DLD Disk gratis, sin anuncios y sin ingresos directos por la app. Si el proyecto te ayudó, deja una estrella, compártelo o apóyalo en su página de GitHub para que pueda seguir creando herramientas útiles para la comunidad.",
         ["AboutFormulaTitle"] = "Cómo se Calcula la Salud Compuesta",
         ["AboutFormulaDesc"] = "DLD Disk nunca confía solo en el estado genérico 'Healthy' de Windows. En NVMe combina desgaste (Percentage Used), bloques de reserva (Available Spare vs umbral), errores de medios y banderas críticas (Read-Only). En SATA evalúa vida útil de SSD y sectores reasignados, pendientes e incorregibles. Si SMART no está disponible, muestra 'N/D' con total transparencia.",
         ["AboutGitHubBtn"] = "Abrir Repositorio en GitHub",
