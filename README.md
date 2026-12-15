@@ -119,22 +119,27 @@ powershell -NoProfile -ExecutionPolicy Bypass -File packaging\build-release.ps1
 
 ---
 
-## Apoie o Projeto (LivePix)
+## Apoie o Projeto (LivePix & Ko-fi)
 
 O **DLD Disk** é gratuito, sem anúncios e código aberto sob licença MIT, mantido de forma independente. Se este projeto te ajudou a cuidar melhor dos seus SSDs ou evitou a perda de dados importantes, você pode apoiar o desenvolvimento clicando nos cards abaixo:
 
 <p align="center">
   <a href="https://livepix.gg/gusame" target="_blank">
-    <img src="assets/cards/apoio-unico.png" alt="Apoio Único — LivePix" width="340" />
+    <img src="assets/cards/apoio-unico.png" alt="Apoio Único — LivePix" width="270" />
   </a>
   &nbsp;
   <a href="https://livepix.gg/gusame/assinatura" target="_blank">
-    <img src="assets/cards/apoio-mensal.png" alt="Apoio Mensal — LivePix" width="340" />
+    <img src="assets/cards/apoio-mensal.png" alt="Apoio Mensal — LivePix" width="270" />
+  </a>
+  &nbsp;
+  <a href="https://ko-fi.com/gusame" target="_blank">
+    <img src="assets/cards/apoio-kofi.png" alt="Support on Ko-fi (Internacional)" width="270" />
   </a>
 </p>
 
-- **Apoio Único:** https://livepix.gg/gusame
-- **Apoio Mensal:** https://livepix.gg/gusame/assinatura
+- **Apoio Único (Pix / Brasil):** https://livepix.gg/gusame
+- **Apoio Mensal (Pix / Brasil):** https://livepix.gg/gusame/assinatura
+- **Apoio Internacional (Ko-fi):** https://ko-fi.com/gusame
 
 Muito obrigado por apoiar projetos brasileiros de código aberto!
 

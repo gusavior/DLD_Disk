@@ -78,22 +78,27 @@ powershell -NoProfile -ExecutionPolicy Bypass -File packaging\build-release.ps1 
 
 ---
 
-## Support the Project (LivePix)
+## Support the Project (Ko-fi & LivePix)
 
 **DLD Disk** is free, ad-free, and open-source under the MIT License, maintained independently. If it helped protect your SSDs and data, consider supporting development via the cards below:
 
 <p align="center">
+  <a href="https://ko-fi.com/gusame" target="_blank">
+    <img src="assets/cards/apoio-kofi.png" alt="Support on Ko-fi (Worldwide)" width="270" />
+  </a>
+  &nbsp;
   <a href="https://livepix.gg/gusame" target="_blank">
-    <img src="assets/cards/apoio-unico.png" alt="One-Time Support — LivePix" width="340" />
+    <img src="assets/cards/apoio-unico.png" alt="One-Time Support — LivePix (Brazil)" width="270" />
   </a>
   &nbsp;
   <a href="https://livepix.gg/gusame/assinatura" target="_blank">
-    <img src="assets/cards/apoio-mensal.png" alt="Monthly Support — LivePix" width="340" />
+    <img src="assets/cards/apoio-mensal.png" alt="Monthly Support — LivePix (Brazil)" width="270" />
   </a>
 </p>
 
-- **One-time support:** https://livepix.gg/gusame
-- **Monthly subscription:** https://livepix.gg/gusame/assinatura
+- **Worldwide Support (Ko-fi):** https://ko-fi.com/gusame
+- **One-time support (LivePix — Brazil):** https://livepix.gg/gusame
+- **Monthly subscription (LivePix — Brazil):** https://livepix.gg/gusame/assinatura
 
 ---
 
